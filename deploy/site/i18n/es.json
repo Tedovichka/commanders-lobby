@@ -177,7 +177,8 @@
   "faq.28": "Sí: la app para Mac con chip de Apple y macOS 26 o posterior, o el navegador. Ambos necesitan la carpeta de un Zero Hour instalado, lo que en Mac significa una copia traída de un equipo con Windows, o una instalación con Wine o CrossOver.",
   "faq.29": "¿Es oficial?",
   "faq.30": "No. Es un proyecto no oficial de la comunidad, no afiliado a Electronic Arts. Necesita una copia del juego que sea tuya.",
-  "disclaimer": "Un proyecto no oficial de la comunidad. No está afiliado a Electronic Arts."
+  "disclaimer": "Un proyecto no oficial de la comunidad. No está afiliado a Electronic Arts.",
+  "footer.source": "Código fuente (GPL-3.0)"
  },
  "alt": {
   "screens.alt1": "La página de inicio del cliente: salas abiertas, partidas para ver, chat global y los jugadores en línea",

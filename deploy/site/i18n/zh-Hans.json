@@ -177,7 +177,8 @@
   "faq.28": "可以：使用适用于搭载 Apple 芯片、macOS 26 或更高版本的 Mac 的客户端，或使用浏览器。两者都需要一个已安装的 Zero Hour 的文件夹，在 Mac 上这意味着从 PC 上复制一份，或通过 Wine 或 CrossOver 安装。",
   "faq.29": "这是官方项目吗？",
   "faq.30": "不是。这是一个非官方的社区项目，与 Electronic Arts 无关。它需要一份你自己拥有的游戏。",
-  "disclaimer": "非官方社区项目。与 Electronic Arts 无关。"
+  "disclaimer": "非官方社区项目。与 Electronic Arts 无关。",
+  "footer.source": "源代码 (GPL-3.0)"
  },
  "alt": {
   "screens.alt1": "大厅主页：开放的房间、可观战的对局、大厅聊天和在线玩家",

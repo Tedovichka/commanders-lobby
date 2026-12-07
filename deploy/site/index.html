@@ -593,7 +593,7 @@ RUN BY THE SERVER.</h1>
 <footer>
   <div class="wrap">
     <span data-t="disclaimer">An unofficial community project. Not affiliated with Electronic Arts.</span>
-    <span><a href="https://discord.gg/f4Y4U4DkNc" target="_blank" rel="noopener">Discord</a> · © 2026 Commanders Online</span>
+    <span><a href="https://discord.gg/f4Y4U4DkNc" target="_blank" rel="noopener">Discord</a> · <a id="sourceLink" data-t="footer.source" href="https://github.com/Tedovichka/commanders-engine">Source code (GPL-3.0)</a> · © 2026 Commanders Online</span>
   </div>
 </footer>
 
@@ -907,7 +907,11 @@ let appIndex = null;
 showApps(null);
 fetch("/download/index.json", { cache: "no-store" })
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(index => { appIndex = index; showApps(index); })
+  .then(index => {
+    appIndex = index; showApps(index);
+    // The exact source of the engine in these apps and on this page (GPL-3.0), offered beside them.
+    if (index && index.source) document.getElementById("sourceLink").href = "/download/" + index.source.file;
+  })
   .catch(() => {});
 
 // The picker of the language, and the language this visit starts in.

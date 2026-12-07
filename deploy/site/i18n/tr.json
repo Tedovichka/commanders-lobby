@@ -177,7 +177,8 @@
   "faq.28": "Evet: Apple çipli ve macOS 26 ya da sonrası olan Mac'ler için uygulama veya tarayıcı. İkisi de kurulu bir Zero Hour'un klasörünü ister; Mac'te bu, bir PC'den alınmış bir kopya ya da Wine veya CrossOver ile yapılmış bir kurulum demektir.",
   "faq.29": "Resmî mi?",
   "faq.30": "Hayır. Electronic Arts ile bağlantısı olmayan, topluluğun resmî olmayan bir projesidir. Size ait bir oyun kopyası gerekir.",
-  "disclaimer": "Resmî olmayan bir topluluk projesi. Electronic Arts ile bağlantılı değildir."
+  "disclaimer": "Resmî olmayan bir topluluk projesi. Electronic Arts ile bağlantılı değildir.",
+  "footer.source": "Kaynak kodu (GPL-3.0)"
  },
  "alt": {
   "screens.alt1": "İstemcinin ana sayfası: açık odalar, izlenecek maçlar, genel sohbet ve çevrimiçi oyuncular",
