@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <UserControl.Styles>
+    <!-- The sections on the left -->
+    <Style Selector="Button.section">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="LetterSpacing" Value="1.6" />
+      <Setter Property="Padding" Value="18,0" />
+      <Setter Property="Height" Value="52" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Button.section:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.section.active">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.section.active /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+    </Style>
+    <!-- The section that shows keeps its line under the pointer and while pressed. -->
+    <Style Selector="Button.section.active:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.section.active:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:SliderSetting">
+      <StackPanel Spacing="2" IsEnabled="{Binding IsEnabled}">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding Label}" />
+          <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Display}" />
+        </Grid>
+        <Slider Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" TickFrequency="{Binding Step}" IsSnapToTickEnabled="True" Value="{Binding Number}" />
+        <TextBlock Classes="faint" FontSize="13" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:ToggleSetting">
+      <StackPanel Spacing="2" IsEnabled="{Binding IsEnabled}">
+        <CheckBox Content="{Binding Label}" IsChecked="{Binding On}" />
+        <TextBlock Classes="faint" FontSize="13" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" Margin="30,0,0,0" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:ChoiceSetting">
+      <StackPanel Spacing="6" IsEnabled="{Binding IsEnabled}">
+        <TextBlock Text="{Binding Label}" />
+        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" MinWidth="260" MaxDropDownHeight="320">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SettingChoice">
+              <TextBlock Text="{Binding Name}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="faint" FontSize="13" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:ActionSetting">
+      <StackPanel Spacing="6">
+        <Button Classes="secondary" Content="{Binding Label}" Command="{Binding Command}" />
+        <TextBlock Classes="faint" FontSize="13" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="vm:ReportSetting">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding Label}" />
+        <TextBox Text="{Binding Form.Note}" MaxLength="{Binding Form.MaxNoteLength}" AcceptsReturn="True" TextWrapping="Wrap"
+                 Height="150" VerticalContentAlignment="Top" />
+        <TextBlock Classes="faint" FontSize="13" TextWrapping="Wrap" Text="{Binding Note}" />
+        <Button Classes="primary" Content="{l:Tr Report.Send}" Command="{Binding Form.SendCommand}" Margin="0,6,0,0" />
+        <TextBlock Classes="muted" FontSize="15" TextWrapping="Wrap" Text="{Binding Form.Status}" IsVisible="{Binding Form.HasStatus}" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,*,Auto" Margin="96,48" RowSpacing="28">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" FontSize="16" Text="{l:Tr Settings.Title}" />
+      <TextBlock Classes="muted" Text="{l:Tr Settings.Subtitle}" />
+    </StackPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="260,*" ColumnSpacing="28">
+      <Border Classes="card" Padding="0,12" VerticalAlignment="Top">
+        <ItemsControl ItemsSource="{Binding Sections}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SettingsSection">
+              <Button Classes="section" Classes.active="{Binding IsActive}" Content="{Binding Title}"
+                      Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).ShowSectionCommand}" CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+
+      <Border Grid.Column="1" Classes="card" Padding="32,28">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="48" Margin="0,0,16,0">
+            <ItemsControl ItemsSource="{Binding Section.Left}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="22" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding Section.Right}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="22" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Grid>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <TextBlock Classes="faint" Text="{l:Tr Hint.EscBack}" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="primary" Width="320" Height="60" Content="{Binding BackText}" Command="{Binding BackCommand}" />
+    </Grid>
+  </Grid>
+</UserControl>

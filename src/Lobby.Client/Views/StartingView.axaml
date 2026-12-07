@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.StartingView"
+             x:DataType="vm:StartingViewModel">
+  <!-- The same mark, name and place as the picture of the game window before it, so one follows the other. -->
+  <Panel>
+    <StackPanel Orientation="Horizontal" Spacing="33" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Canvas Width="121" Height="121" VerticalAlignment="Center">
+        <Path Data="M16.5,82.5 L60.5,33 L104.5,82.5" Stroke="{StaticResource AccentBrush}" StrokeThickness="11" StrokeJoin="Round" />
+        <Path Data="M33,99 L60.5,68.75 L88,99" Stroke="{StaticResource TextBrush}" StrokeThickness="11" StrokeJoin="Round" />
+      </Canvas>
+      <StackPanel VerticalAlignment="Center" Spacing="4">
+        <StackPanel Orientation="Horizontal" Spacing="19">
+          <TextBlock FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="60" LetterSpacing="6"
+                     Foreground="{StaticResource TextBrush}" Text="COMMANDERS" />
+          <TextBlock FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="60" LetterSpacing="6"
+                     Foreground="{StaticResource AccentBrush}" Text="ONLINE" />
+        </StackPanel>
+        <TextBlock FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" FontSize="20" LetterSpacing="3.6" Margin="3,0,0,0"
+                   Foreground="{StaticResource FaintBrush}" Text="COMMANDERS-ONLINE.NET" />
+      </StackPanel>
+    </StackPanel>
+    <TextBlock Classes="faint" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,56" Text="{l:Tr Starting.Connecting}" />
+  </Panel>
+</UserControl>

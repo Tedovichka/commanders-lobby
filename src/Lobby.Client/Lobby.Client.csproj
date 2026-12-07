@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The program of the players: CommandersOnline.exe on Windows, CommandersOnline on Linux. -->
+    <AssemblyName>CommandersOnline</AssemblyName>
+    <RootNamespace>Lobby.Client</RootNamespace>
+    <!-- The name that Windows shows for the program, in the task manager and the firewall. -->
+    <Product>Commanders Online</Product>
+    <AssemblyTitle>Commanders Online</AssemblyTitle>
+    <Company>Commanders Online</Company>
+    <ApplicationIcon>Assets\CommandersOnline.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <!-- The icon that the Linux client gives to the menu of the desktop, read without Avalonia. -->
+    <EmbeddedResource Include="Assets\CommandersOnline.png" LogicalName="CommandersOnline.png" />
+  </ItemGroup>
+
+  <!-- A trimmed build, for the players' kit that has to fit 30 MB. The messages of the lobby go
+       through JSON by reflection, so it stays on and the assemblies it needs stay whole.
+       CommandersOnline with the self-test switch checks a build. -->
+  <PropertyGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishTrimmed)' == 'true'">
+    <TrimmerRootAssembly Include="System.Private.CoreLib" />
+    <TrimmerRootAssembly Include="System.Collections" />
+    <TrimmerRootAssembly Include="System.Collections.Concurrent" />
+    <TrimmerRootAssembly Include="System.Linq" />
+    <TrimmerRootAssembly Include="System.Text.Json" />
+    <TrimmerRootAssembly Include="System.Net.Http.Json" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.SignalR.Client" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.SignalR.Client.Core" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.SignalR.Common" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.SignalR.Protocols.Json" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.Http.Connections.Client" />
+    <TrimmerRootAssembly Include="Microsoft.AspNetCore.Http.Connections.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lobby.Contracts\Lobby.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Headless" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Skia" Version="12.1.4" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
+  </ItemGroup>
+
+</Project>

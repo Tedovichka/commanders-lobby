@@ -1,0 +1,28 @@
+{
+  "id": "continue",
+  "version": "3.52-20261104r1",
+  "title": "Continue",
+  "release": "3.52 (March 2024)",
+  "dataChecksum": "19DCEA00",
+  "base": { "game": "zh104", "communityPatch": false },
+  "hide": [ "Data/Scripts" ],
+  "readme": "*Readme.txt",
+  "downloads": [
+    { "file": "352continue.zip", "bytes": 1330373067, "md5": "7cca0f5ac92b65bc0ae9e7a99443b7e6", "page": "https://www.moddb.com/mods/generalszero-hour-continue/downloads/continue-v352-full-version" }
+  ],
+  "loose": [
+    { "download": "352continue.zip", "from": "352continue/Data/generals.str", "path": "Data/Generals.str" },
+    { "download": "352continue.zip", "from": "352continue/Data/Scripts", "path": "Data/Scripts" }
+  ],
+  "archives": [
+    "!Continue35windows.big",
+    "!Continue35Terrain.big",
+    "!Continue35Sound.big",
+    "!Continue35Map.big",
+    "!Continue35INI.big",
+    "!Continue35Art.big",
+    "!0351Continueupdata.big",
+    "!!0352Continueupdata.big"
+  ],
+  "options": { "left out": "Data/Movies (campaign and challenge videos) and Data/Cursors, which the engine reads only loose; Data/WaterPlane, the same files as Zero Hour's" }
+}

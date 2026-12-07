@@ -1,0 +1,28 @@
+{
+  "id": "shockwave-chaos",
+  "version": "49-sw1201-20261104r2",
+  "title": "C&C: Shockwave Chaos",
+  "release": "Update 49 over ShockWave 1.201",
+  "dataChecksum": "345C3FFD",
+  "base": { "game": "zh104", "communityPatch": false },
+  "hide": [ "Data/Scripts" ],
+  "downloads": [
+    { "file": "ShockWaveV1201.zip", "bytes": 295842611, "md5": "ddac6252af66a27f26f41e916088235e", "page": "https://www.moddb.com/mods/cc-shockwave/downloads/shockwave-version-12", "url": "http://www.mediafire.com/download/d8aymoab1r1xcfx/ShockWaveV1201.zip" },
+    { "file": "SHWGoodBalanceModdb.zip", "bytes": 389665146, "md5": "406f2f68c9b093d56c9fdba247312d7f", "page": "https://www.moddb.com/mods/cc-shockwave-chaos/downloads/shw-chaos-mod" }
+  ],
+  "installers": [
+    { "download": "ShockWaveV1201.zip", "from": "ShockWaveV1201.exe", "kind": "clickteam", "entries": {
+      "!ShwW3D.gib": "!ShwW3D.gib", "!ShwVoice.gib": "!ShwVoice.gib", "!Shw_wnd.gib": "!Shw_wnd.gib",
+      "!Shw_scripts.gib": "!Shw_scripts.gib", "!Shw_maps.gib": "!Shw_maps.gib", "!Shw2DArt.gib": "!Shw2DArt.gib",
+      "!0Shwpatch.gib": "!0Shwpatch.gib" } }
+  ],
+  "archives": [
+    "!ShwW3D.gib", "!ShwVoice.gib", "!ShwTextures.gib", "!ShwAudio.gib", "!Shw_wnd.gib", "!Shw_scripts.gib",
+    "!Shw_maps.gib", "!Shw_ini.gib", "!Shw_Challenge.gib", "!Shw2DArt.gib", "!ChaosAudio.big", "!ChaosArt.big",
+    "!0Shwpatch.gib"
+  ],
+  "options": {
+    "shockwave": "its 7 archives that Chaos does not replace, from its Clickteam installer (read by clickteam.py, never run); the launcher's Classic Cameos option (!!0ShwPtchIcon.gib, !!Shw_cicons.gib) off",
+    "chaos": "its !ShwTextures.gib, !ShwAudio.gib, !Shw_ini.gib and !Shw_Challenge.gib in place of ShockWave's, as its install copies them over; !ChaosArt.big and !ChaosAudio.big new"
+  }
+}

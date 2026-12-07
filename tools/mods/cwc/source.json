@@ -1,0 +1,31 @@
+{
+  "id": "cwc",
+  "version": "1.5-v469-20261104",
+  "title": "Cold War Crisis",
+  "release": "v1.5 Final (v469)",
+  "dataChecksum": "FA451A3C",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts"
+  ],
+  "permission": "Not hosted for the players yet: test stands only (testOnly).",
+  "downloads": [
+    {
+      "file": "469_CWC_manual.1.zip",
+      "bytes": 550647850,
+      "md5": "cd6f1195e4fbf036f741a0f10f495a1c",
+      "page": "https://www.moddb.com/mods/cold-war-crisis/downloads/cold-war-crisis-v15-final-v469"
+    }
+  ],
+  "archives": [
+    "_469_CWC.big"
+  ],
+  "readme": "cwc_readme.txt",
+  "options": {
+    "language": "English",
+    "left out": "Data/Cursors (its mouse cursors, read only loose on Windows), Data/Movies (intro and demo mission), BNKGOTHM.TTF (its font)"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "tpotw",
+  "version": "1.7.5-20261104r1",
+  "title": "The Power of the West",
+  "release": "1.7.5 Alpha (May 2023)",
+  "dataChecksum": "0BB55BD0",
+  "base": { "game": "zh104", "communityPatch": false },
+  "hide": [ "Data/Scripts" ],
+  "readme": "T-Readme.TXT",
+  "downloads": [
+    { "file": "TPOTW_V175.rar", "bytes": 402474911, "md5": "0dbce4efbc0851e3d72396049d7fb57b", "page": "https://www.moddb.com/mods/the-power-of-the-west/downloads/version-175" }
+  ],
+  "archives": [
+    "!0_TPOTW_V2W.big",
+    "!0_TPOTW_V2S.big",
+    "!0_TPOTW_V2M.big",
+    "!0_TPOTW_V2D.big",
+    "!0_TPOTW_V2A.big"
+  ],
+  "options": { "engine": "a server of commanders/main 603c0e88 or later: its Armor.ini names INFANTRY_MISSIL, which the engine skips with a line, as retail did" }
+}

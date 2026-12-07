@@ -1,0 +1,30 @@
+{
+  "id": "kw2",
+  "version": "v021-20261104r2",
+  "title": "Korean War 2",
+  "release": "V021 (May 2026)",
+  "dataChecksum": "DC96676C",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts"
+  ],
+  "downloads": [
+    {
+      "file": "KoreanWar2V021.zip",
+      "bytes": 377552429,
+      "md5": "55bb8136a294b67c397747ceaa001605",
+      "page": "https://www.moddb.com/mods/korean-war-2/downloads/korean-war-2-v021"
+    }
+  ],
+  "archives": [
+    "_KoreanWar2V021.big"
+  ],
+  "options": {
+    "language": "English (its archive's Data/English/generals.csf)",
+    "left out": "the zip's loose Data/Scripts (the same bytes as the archive's Data/Scripts) and Data/Scripts/Original (copies of them)"
+  },
+  "readme": "readme.txt"
+}

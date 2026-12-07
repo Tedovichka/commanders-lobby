@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commanders Online</title>
+<meta name="description" content="Zero Hour online, run by a server: in the app for Windows, macOS, Linux and Android, or right in your browser. Cheats have nothing to break, no mismatches, reconnect into your game.">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+@font-face { font-family: "Plex"; src: url("/fonts/IBMPlexSans-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex"; src: url("/fonts/IBMPlexSans-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Plex Condensed"; src: url("/fonts/IBMPlexSansCondensed-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Plex Condensed"; src: url("/fonts/IBMPlexSansCondensed-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+/* The colors of the client. */
+:root {
+  /* Plex has Latin and Cyrillic; Arabic and Chinese come from the system. */
+  --fallback: "Segoe UI", "Geeza Pro", "Noto Sans Arabic", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --ground: #0D1015;
+  --card: #141922;
+  --raised: #1B212C;
+  --line: #262E3B;
+  --text: #E9EDF2;
+  --muted: #8A95A3;
+  --faint: #5C6675;
+  --accent: #F0A641;
+  --accent-text: #0D1015;
+  --good: #5CC98A;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--ground);
+  color: var(--text);
+  font: 400 16px/1.55 "Plex", var(--fallback);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+a { color: var(--accent); }
+.wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+.label { font: 600 13px/1.2 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.16em; color: var(--muted); text-transform: uppercase; }
+h2 { font: 700 30px/1.1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.04em; margin: 10px 0 12px; }
+code { font: 14px/1.4 ui-monospace, Menlo, monospace; color: var(--text); background: var(--raised); padding: 1px 6px; border-radius: 3px; overflow-wrap: anywhere; }
+.note { font-size: 14px; color: var(--faint); margin: 12px 0 0; }
+.note:empty { display: none; }
+main > section.wrap { padding-bottom: 72px; }
+
+.stage { background: var(--accent); color: var(--accent-text); text-align: center; padding: 8px 16px; font-size: 14px; line-height: 1.35; }
+.stage b { font: 700 13px/1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.16em; text-transform: uppercase; margin-inline-end: 10px; }
+.stage a { color: inherit; font-weight: 600; }
+
+header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 28px; height: 76px; }
+.brand { display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+.brand span { font: 700 19px/1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.12em; }
+.brand b { color: var(--accent); font-weight: 700; }
+.top { display: flex; align-items: center; gap: 22px; }
+.top nav { display: flex; gap: 22px; }
+.top nav a { color: var(--muted); text-decoration: none; font: 600 14px/1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+/* A longer language first widens the top bar beyond the page, then drops its links when they still do not fit, and on a
+   phone the words of the brand, leaving its mark (fitTopBar). */
+header.wide .wrap { max-width: 1320px; }
+header.tight .top nav { display: none; }
+header.compact .brand span { display: none; }
+.top nav a:hover { color: var(--text); }
+
+main { flex: 1; }
+.hero { padding-top: 48px; padding-bottom: 72px; }
+
+/* Play everywhere: the app of every system, which any device may download, and the browser, the visitor's own first and
+   lit (the browser where there is no app: an iPhone, an iPad). */
+.everywhere { margin-top: 40px; }
+.everywhere h2 { margin: 0 0 16px; }
+.platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.platform { display: flex; flex-direction: column; gap: 16px; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 22px 20px; }
+.platform.lead { border: 2px solid var(--accent); padding: 21px 19px; }
+.platform-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.platform-head svg { width: 36px; height: 36px; flex: none; color: var(--muted); }
+.platform.lead .platform-head svg { color: var(--accent); }
+.platform-head > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.platform-head b { font: 700 26px/1.1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.04em; }
+.platform .needs { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.platform .note { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.platform .big { margin-top: auto; min-height: 52px; padding: 0 12px; font-size: 18px; }
+.platform.browser { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); align-items: center; }
+.platform.browser .big { margin: 0; }
+.big {
+  display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; padding: 0 20px; border-radius: 4px; text-decoration: none; text-align: center;
+  background: var(--raised); border: 1px solid #3A4452; color: var(--text);
+  font: 700 22px/1.1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.12em; text-transform: uppercase;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.big svg { width: 22px; height: 22px; flex: none; }
+.big:hover { transform: translateY(-1px); }
+.lead .big {
+  background: linear-gradient(180deg, #FFB95E 0%, var(--accent) 55%, #D99231 100%); border-color: var(--accent); color: var(--accent-text);
+  box-shadow: 0 0 0 1px rgba(240, 166, 65, 0.6), 0 10px 36px rgba(240, 166, 65, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.lead .big:hover { box-shadow: 0 0 0 1px rgba(255, 185, 94, 0.9), 0 14px 48px rgba(240, 166, 65, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.big.off, .lead .big.off { background: var(--raised); border-color: var(--line); color: var(--muted); box-shadow: none; cursor: default; transform: none; }
+.ways-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 24px; color: var(--muted); font-size: 15px; }
+.ways-foot b { color: var(--text); font-weight: 600; }
+.play-live { display: inline-flex; align-items: center; gap: 10px; font: 600 14px/1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.play-live b { color: var(--text); font-weight: 700; }
+
+/* The Discord server under the ways to play, with its people from the public invite. */
+.discord {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin-top: 28px; padding: 18px 20px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--text); text-decoration: none;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+.discord:hover { border-color: #5865F2; transform: translateY(-1px); }
+.discord-icon { display: block; width: 64px; height: 64px; border-radius: 18px; background: var(--raised); }
+.discord-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.discord-label { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1.2 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.discord-label svg { width: 18px; height: 18px; flex: none; color: #5865F2; }
+.discord-name { font: 700 24px/1.1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.04em; }
+.discord-counts { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); font-size: 15px; }
+.discord-counts > span { display: inline-flex; align-items: center; gap: 8px; }
+.discord-counts i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.discord-counts i.on { background: var(--good); box-shadow: 0 0 0 3px rgba(92, 201, 138, 0.18); }
+.discord-counts b { color: var(--text); font-weight: 600; }
+.discord-about { color: var(--muted); font-size: 15px; }
+.discord-join {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 28px; border-radius: 4px;
+  background: #5865F2; color: #FFFFFF; font: 700 16px/1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.12em; text-transform: uppercase;
+}
+.discord:hover .discord-join { background: #4752C4; }
+.top .button { min-height: 40px; padding: 0 20px; font-size: 15px; }
+.top .actions-top { display: flex; gap: 10px; }
+.top .button.line { background: none; color: var(--accent); }
+/* The picker of the language: the flag of the language shown, and a list of every language by its flag and its own name. */
+.language { position: relative; }
+.language-button {
+  min-height: 40px; padding-block: 0; padding-inline: 10px 9px; display: flex; align-items: center; gap: 8px;
+  background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 3px; cursor: pointer;
+}
+.language-button:hover, .language-button[aria-expanded="true"] { border-color: var(--muted); color: var(--text); }
+.language .flag { display: block; width: 24px; height: 18px; border-radius: 2px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.language .caret { width: 10px; height: 6px; flex: none; }
+.language-menu {
+  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 40; min-width: 210px;
+  max-height: min(70vh, 470px); overflow: auto; margin: 0; padding: 6px; list-style: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 14px 34px rgba(0, 0, 0, .55);
+}
+.language-menu li {
+  display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 3px; cursor: pointer; white-space: nowrap;
+  font: 600 15px/1.2 "Plex", var(--fallback); color: var(--text); outline: none;
+}
+.language-menu li:hover, .language-menu li:focus { background: rgba(255, 255, 255, .07); }
+.language-menu li[aria-selected="true"] { color: var(--accent); }
+html[lang="ar"] * { letter-spacing: normal !important; }
+h1 {
+  font: 700 clamp(40px, 7vw, 76px)/1.02 "Plex Condensed", "Plex", var(--fallback);
+  letter-spacing: 0.01em; margin: 18px 0 22px; white-space: pre-line;
+}
+.pitch { max-width: 640px; color: var(--muted); font-size: 18px; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 28px;
+  background: var(--accent); color: var(--accent-text); text-decoration: none; border-radius: 3px; border: 1px solid var(--accent);
+  font: 700 16px/1.1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.12em; text-transform: uppercase; text-align: center;
+}
+.button.ghost { background: none; color: var(--text); border-color: var(--line); }
+.button.off { background: var(--raised); color: var(--muted); border-color: var(--line); cursor: default; }
+
+/* Why: what the server changes. */
+.why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 26px; }
+.reason { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 24px; }
+.reason svg { width: 30px; height: 30px; display: block; margin-bottom: 16px; }
+.reason h3 { font: 700 20px/1.15 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.04em; margin: 0 0 8px; }
+.reason p { margin: 0; color: var(--muted); font-size: 15px; }
+
+/* About: what it is, in a few facts. */
+.about { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; align-items: start; margin-top: 8px; }
+.about p { color: var(--muted); margin: 0 0 14px; }
+.about p b { color: var(--text); font-weight: 600; }
+.facts { display: grid; gap: 10px; }
+.fact { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; }
+.fact b { display: block; font: 700 20px/1.2 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.03em; }
+.fact span { color: var(--muted); font-size: 14px; }
+
+/* Features: what there is to do. */
+.features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 26px; }
+.feature { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 24px; }
+.feature h3 { font: 700 20px/1.15 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.04em; margin: 0 0 10px; }
+.feature ul { margin: 0; padding-inline-start: 18px; color: var(--muted); font-size: 15px; }
+.feature li + li { margin-top: 6px; }
+.feature.wide { grid-column: 1 / -1; }
+.mods { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.mods span { background: var(--raised); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; font: 600 15px/1.2 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.04em; }
+
+/* Screenshots of the client, which opens in the window of the game. */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 26px; }
+.shots figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.shots a { display: block; }
+.shots img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.shots figcaption { padding: 12px 16px; font-size: 14px; color: var(--muted); }
+.shots figcaption b { display: block; color: var(--text); font-weight: 600; font-size: 15px; }
+
+/* The first match, step by step, and the questions. */
+.first { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 26px; padding: 0; list-style: none; counter-reset: first; }
+.first li { counter-increment: first; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 22px; color: var(--muted); font-size: 15px; }
+.first li::before { content: counter(first); display: block; font: 700 34px/1 "Plex Condensed", "Plex", var(--fallback); color: var(--accent); margin-bottom: 12px; }
+.first li b { display: block; color: var(--text); font-weight: 600; margin-bottom: 4px; }
+.faq { margin-top: 22px; border-top: 1px solid var(--line); }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { cursor: pointer; list-style: none; padding-block: 18px; padding-inline: 0 36px; position: relative; font-weight: 600; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; position: absolute; inset-inline-end: 4px; top: 14px; font: 700 22px/1 "Plex Condensed", "Plex", var(--fallback); color: var(--accent); }
+.faq details[open] summary::after { content: "–"; }
+.faq details p { margin: 0 0 18px; color: var(--muted); max-width: 820px; }
+
+/* The app and the browser side by side, in words. */
+.compare { width: 100%; margin-top: 26px; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 15px; }
+.compare th, .compare td { text-align: start; vertical-align: top; padding: 14px 20px; }
+.compare thead th { background: var(--card); font: 700 18px/1.2 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.08em; text-transform: uppercase; }
+.compare thead th:nth-child(2) { color: var(--accent); }
+.compare tbody tr > * { border-top: 1px solid var(--line); }
+.compare tbody th { width: 20%; color: var(--muted); font-weight: 600; }
+.compare td { width: 40%; color: var(--muted); }
+.compare td.good { color: var(--good); }
+
+/* The game servers right now, from /api/status. */
+.status { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 28px 32px; }
+.status h2 { margin-bottom: 0; }
+.live { display: inline-flex; align-items: center; gap: 8px; }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(92, 201, 138, 0.18); }
+.live.off i { background: var(--faint); box-shadow: none; }
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 24px; }
+.number { padding-block: 2px; padding-inline: 0 24px; min-width: 0; }
+.number + .number { border-inline-start: 1px solid var(--line); padding-inline-start: 24px; }
+.number b { display: block; font: 700 44px/1.05 "Plex Condensed", "Plex", var(--fallback); font-variant-numeric: tabular-nums; }
+.number .label { display: block; font-size: 12px; margin-top: 6px; }
+.countries { display: grid; gap: 8px; margin-top: 26px; }
+.country {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(120px, 220px) 72px; align-items: center; gap: 16px;
+  background: var(--raised); border-radius: 4px; padding: 12px 16px;
+}
+.code {
+  font: 700 13px/1 "Plex Condensed", "Plex", var(--fallback); letter-spacing: 0.08em; text-align: center;
+  color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 6px 0;
+}
+.flag img { display: block; width: 44px; height: 33px; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
+.country .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country .name small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.load { font: 600 16px/1 "Plex Condensed", "Plex", var(--fallback); color: var(--muted); font-variant-numeric: tabular-nums; text-align: end; }
+.load b { color: var(--text); }
+
+footer { border-top: 1px solid var(--line); }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 20px; padding-bottom: 28px; font-size: 13px; color: var(--faint); }
+
+@media (max-width: 900px) {
+  .why { grid-template-columns: 1fr 1fr; }
+  .about { grid-template-columns: 1fr; gap: 24px; }
+  .shots { grid-template-columns: 1fr 1fr; }
+  .first { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .wrap { padding: 0 16px; }
+  .top nav { display: none; }
+  .hero { padding-top: 32px; padding-bottom: 56px; }
+  .big { font-size: 19px; min-height: 58px; }
+  /* A phone: each way on a line of its own, the button beside its system, or under it where the language's word does not
+     fit beside it. */
+  .platforms { grid-template-columns: 1fr; gap: 12px; }
+  .platform, .platform.browser { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 16px; }
+  .platform.lead { padding: 13px 15px; }
+  .platform-head { flex: 999 1 140px; }
+  .platform-head b { font-size: 22px; white-space: nowrap; }
+  .platform .big { flex: 1 0 auto; margin: 0; min-height: 48px; padding: 0 14px; font-size: 16px; }
+  .platform .big svg { display: none; }
+  .platform .note { flex-basis: 100%; order: 1; }
+  .discord { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 16px; }
+  .discord-icon { width: 52px; height: 52px; border-radius: 15px; }
+  .discord-name { font-size: 21px; }
+  .discord-join { grid-column: 1 / -1; }
+  .compare thead { display: none; }
+  .compare, .compare tbody, .compare tr, .compare th, .compare td { display: block; width: auto; }
+  .compare tbody tr > * { border-top: none; }
+  .compare tbody tr + tr { border-top: 1px solid var(--line); }
+  .compare tbody th { padding: 14px 16px 4px; color: var(--text); }
+  .compare td { padding: 4px 16px; }
+  .compare td:last-child { padding-bottom: 14px; }
+  .compare td::before { content: attr(data-way) ": "; color: var(--text); font-weight: 600; }
+  main > section.wrap { padding-bottom: 48px; }
+  .actions .button { flex: 1 1 100%; }
+  .why, .features, .shots, .first { grid-template-columns: 1fr; }
+  .status { padding: 22px; }
+  .numbers { grid-template-columns: 1fr 1fr; gap: 18px 0; }
+  .number:nth-child(3) { border-inline-start: none; padding-inline-start: 0; }
+  .number b { font-size: 36px; }
+  .country { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; }
+  .country .bar { grid-column: 1 / -1; grid-row: 2; }
+  footer .wrap { flex-direction: column; }
+}
+@media (max-width: 520px) {
+  .top .button.line { display: none; }
+  .top { gap: 10px; }
+  .top .button { padding: 0 14px; }
+  .brand { gap: 10px; }
+  .brand span { font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<div class="stage" role="note"><b data-t="stageLabel">Beta testing</b><span data-t="stageText">Commanders Online Beta: the game is in a public test, and something may still break. <a href="https://discord.gg/f4Y4U4DkNc" target="_blank" rel="noopener">Report it on Discord</a>.</span></div>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        <polyline points="6,30 22,12 38,30" fill="none" stroke="#F0A641" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <polyline points="12,36 22,25 32,36" fill="none" stroke="#E9EDF2" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>COMMANDERS <b>ONLINE</b></span>
+    </a>
+    <div class="top">
+      <nav>
+        <a data-t="header.2" href="#about">About</a>
+        <a data-t="header.3" href="#compare">App or browser</a>
+        <a data-t="header.4" href="#features">Features</a>
+        <a data-t="header.5" href="#screens">Screens</a>
+        <a data-t="header.6" href="#faq">FAQ</a>
+      </nav>
+      <div class="actions-top">
+        <div class="language">
+          <button type="button" class="language-button" id="language-button" aria-haspopup="listbox" aria-expanded="false"
+            aria-controls="language-menu"><img class="flag" id="language-flag" src="/flags/gb.svg" alt="" width="24" height="18"><svg
+            class="caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor"
+            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <ul class="language-menu" id="language-menu" role="listbox" hidden></ul>
+        </div>
+        <a data-t="header.7" class="button line" href="#download">Download</a>
+        <a data-t="header.8" class="button" href="/app/">Play</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div class="label" data-t="kicker">Zero Hour and its mods · online · on every device</div>
+    <h1 data-t="headline">FAIR BATTLES.
+RUN BY THE SERVER.</h1>
+    <p class="pitch" data-t="pitch">Zero Hour online as it should be. A server runs every match, so cheats, mismatches and dropped connections no longer decide who wins: the players do.</p>
+
+    <section class="everywhere" id="download" aria-labelledby="everywhere-title">
+      <h2 data-t="everywhere" id="everywhere-title">Play everywhere</h2>
+      <div class="platforms" id="platforms">
+        <div class="platform" data-system="windows">
+          <div class="platform-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1 10.4 4v7.3H3zM11.4 3.9 21 2.5v8.8h-9.6zM3 12.3h7.4v7.3L3 18.5zM11.4 12.3H21v8.8l-9.6-1.4z"/></svg><span><b>Windows</b><span class="needs"></span></span></div>
+          <a class="big off" aria-disabled="true"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3 V15 M5.5 9.5 L11 15 L16.5 9.5 M3 19 H19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span data-t="get">Download</span></a>
+        </div>
+        <div class="platform" data-system="mac" hidden>
+          <div class="platform-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.8-1.1-2.9-4.2zM13.9 5.2c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z"/></svg><span><b>macOS</b><span class="needs"></span></span></div>
+          <span class="note" data-t="macAllow">macOS will not open the app the first time: System Settings → Privacy &amp; Security → Open Anyway.</span>
+          <a class="big off" aria-disabled="true"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3 V15 M5.5 9.5 L11 15 L16.5 9.5 M3 19 H19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span data-t="get">Download</span></a>
+        </div>
+        <div class="platform" data-system="linux">
+          <div class="platform-head"><svg viewBox="-2 -2 28 28" aria-hidden="true"><path fill="currentColor" d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></svg><span><b>Linux</b><span class="needs"></span></span></div>
+          <a class="big off" aria-disabled="true"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3 V15 M5.5 9.5 L11 15 L16.5 9.5 M3 19 H19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span data-t="get">Download</span></a>
+        </div>
+        <div class="platform" data-system="android">
+          <div class="platform-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.5 18a8.5 8.5 0 0 1 17 0zM8.3 14.9a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2zm7.4 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2z"/><path d="M6.6 8.4 5 5.8M17.4 8.4 19 5.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>Android</b><span class="needs"></span></span></div>
+          <a class="big off" aria-disabled="true"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3 V15 M5.5 9.5 L11 15 L16.5 9.5 M3 19 H19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span data-t="get">Download</span></a>
+        </div>
+        <div class="platform browser" data-system="browser">
+          <div class="platform-head"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.6 2.6 3.6 5.6 3.6 9s-1 6.4-3.6 9c-2.6-2.6-3.6-5.6-3.6-9S9.4 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span><b data-t="browser">Browser</b><span class="needs" data-t="browserWhere">anywhere</span></span></div>
+          <a class="big" href="/app/"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M8 4.5 L25 15 L8 25.5 Z" fill="currentColor"/></svg><span data-t="play">Play</span></a>
+        </div>
+      </div>
+    </section>
+
+    <div class="ways-foot">
+      <span data-t="hero.1">Each way needs your own <b>Zero Hour 1.04</b> from Steam or the EA app. The Community Patch comes with it, and <a href="#mods">13 mods</a> download the first time you play them.</span>
+      <div class="play-live live off" id="hero-live"><i></i><span data-t="hero.2" id="hero-live-text">Game servers</span></div>
+    </div>
+
+    <a class="discord" id="discord" href="https://discord.gg/f4Y4U4DkNc" target="_blank" rel="noopener">
+      <img class="discord-icon" id="discord-icon" src="/apple-touch-icon.png" alt="" width="64" height="64">
+      <span class="discord-text">
+        <span class="discord-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.058a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg><span data-t="discordLabel">Our Discord server</span></span>
+        <b data-t="discord.1" class="discord-name" id="discord-name">Commanders Online</b>
+        <span class="discord-counts" id="discord-counts" hidden><span><i class="on"></i><span id="discord-online"></span></span><span><i></i><span id="discord-members"></span></span></span>
+        <span class="discord-about" data-t="discordAbout">Find players for a match, report bugs, and hear of the updates first.</span>
+      </span>
+      <span class="discord-join" data-t="discordJoin">Join</span>
+    </a>
+  </section>
+
+  <section class="wrap" id="about">
+    <div data-t="about.1" class="label">What it is</div>
+    <h2 data-t="about.2">Online Zero Hour with a server in the middle</h2>
+    <div class="about">
+      <div>
+        <p data-t="about.3"><b>Commanders Online</b> is a community-made way to play Command &amp; Conquer Generals Zero Hour online, <b>in the app on Windows, macOS, Linux and Android, or right in your browser</b>. You play your own copy of the game: the app plays it where it is installed, the page reads its files on your computer, in the tab. The lobby with accounts, rooms, chat and a rating is in the same window as the match, and players of the app and of the browser meet in it.</p>
+        <p data-t="about.4">The big change is underneath. In the original game every player's computer runs the whole battle and they compare notes, which is what makes cheats, mismatches and lag spikes possible. Here <b>one server runs every match</b>, the way modern online games do, and each player's game only shows what that player is allowed to see and sends the orders.</p>
+        <p data-t="about.5">The game itself stays the Zero Hour you know: the same armies, generals and maps, with the fixes and balance of the Community Patch of TheSuperHackers, which every match loads.</p>
+      </div>
+      <div class="facts">
+        <div class="fact"><b data-t="about.6">Your own Zero Hour 1.04</b><span data-t="about.7">From Steam or the EA app. Its files are checked and never uploaded; the Community Patch comes with the app and the page.</span></div>
+        <div class="fact"><b data-t="about.8">The app</b><span data-t="about.9">Windows, macOS, Linux and Android. The fastest way to play.</span></div>
+        <div class="fact"><b data-t="about.10">The browser</b><span data-t="about.11">Chrome, Edge or Brave on a computer; Safari on iPhone and iPad.</span></div>
+        <div class="fact"><b data-t="about.12">Beta</b><span data-t="about.13">A public test: expect bugs, and tell us about them.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="why">
+    <div class="label" data-t="whyLabel">Why a server</div>
+    <h2 data-t="whyTitle">What changes when the server runs the game</h2>
+    <div class="why">
+      <div class="reason">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3 L26 7 V14 C26 21 21 25.5 15 27 C9 25.5 4 21 4 14 V7 Z" fill="none" stroke="#F0A641" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 15 L13.5 18.5 L20 11.5" fill="none" stroke="#E9EDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3 data-t="cheatTitle">Cheats have no chance</h3>
+        <p data-t="cheatText">The game lives on the server, not on your computer. A map hack shows nothing: what the fog of war hides never reaches your client.</p>
+      </div>
+      <div class="reason">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="11" fill="none" stroke="#F0A641" stroke-width="2.2"/><path d="M15 8 V15 L20 18" fill="none" stroke="#E9EDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3 data-t="syncTitle">No mismatches</h3>
+        <p data-t="syncText">There is one simulation, on the server. The game cannot drift apart between players, so a “mismatch” never ends a match again.</p>
+      </div>
+      <div class="reason">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M23 11 A9 9 0 1 0 24 17" fill="none" stroke="#F0A641" stroke-width="2.2" stroke-linecap="round"/><path d="M24 5 V11 H18" fill="none" stroke="#E9EDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3 data-t="rejoinTitle">Back into your game</h3>
+        <p data-t="rejoinText">Lost the connection or the game crashed? The match pauses and waits for you, the other players can vote to give you more time, and Commanders Online brings you back into the same game.</p>
+      </div>
+      <div class="reason">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 22 L11 15 L16 19 L26 8" fill="none" stroke="#F0A641" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 8 H26 V14" fill="none" stroke="#E9EDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3 data-t="paceTitle">One player lags, the others play on</h3>
+        <p data-t="paceText">The server keeps the pace of the match for everyone. A slow connection troubles only its owner: the rest of the players never wait for it, and their game stays smooth.</p>
+      </div>
+      <div class="reason">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><rect x="6" y="13" width="18" height="13" rx="2" fill="none" stroke="#F0A641" stroke-width="2.2"/><path d="M10 13 V9.5 A5 5 0 0 1 20 9.5 V13" fill="none" stroke="#E9EDF2" stroke-width="2.2"/></svg>
+        <h3 data-t="ipTitle">Your IP stays hidden</h3>
+        <p data-t="ipText">Everybody connects to commanders-online.net, never to each other: no ports to open, no router to set up, and no player sees another's address.</p>
+      </div>
+      <div class="reason">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="10" cy="11" r="4" fill="none" stroke="#F0A641" stroke-width="2.2"/><circle cx="21" cy="11" r="4" fill="none" stroke="#E9EDF2" stroke-width="2.2"/><path d="M3 25 C4 19.5 16 19.5 17 25 M14 25 C15 19.5 27 19.5 28 25" fill="none" stroke="#F0A641" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <h3 data-t="bigTitle">Up to 32 players</h3>
+        <p data-t="bigText">Big battles, bots that play on the server, spectators who watch with a delay, custom maps and mods that download by themselves, and a rating.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="compare">
+    <div data-t="compare.1" class="label">Two ways to play</div>
+    <h2 data-t="compare.2">App or browser?</h2>
+    <p data-t="compare.3" class="pitch">The same game, the same lobby, account and rating. The app is faster and plays your game where it is installed; the browser needs nothing installed.</p>
+    <table class="compare">
+      <thead><tr><th scope="col"></th><th data-t="compare.4" scope="col">The app</th><th data-t="compare.5" scope="col">The browser</th></tr></thead>
+      <tbody>
+        <tr><th data-t="compare.6" scope="row">Speed</th><td data-t="compare.7" class="good" data-way="The app">The fastest: the game draws natively, with more frames and steadier ones, most of all in big battles.</td><td data-t="compare.8" data-way="The browser">Good on most computers, with WebGL or WebGPU. Big battles cost more frames.</td></tr>
+        <tr><th data-t="compare.9" scope="row">Install</th><td data-t="compare.10" data-way="The app">A small app. It downloads the game engine and keeps it up to date by itself.</td><td data-t="compare.11" data-way="The browser">Nothing to install. The page keeps the game, so the next visit starts at once.</td></tr>
+        <tr><th data-t="compare.12" scope="row">Systems</th><td data-t="compare.13" data-way="The app">Windows 10 or 11, macOS 26 on Apple Silicon, Linux with Steam's Proton, Android.</td><td data-t="compare.14" data-way="The browser">Computers in Chrome, Edge or Brave; iPhone and iPad in Safari.</td></tr>
+        <tr><th data-t="compare.15" scope="row">Your game folder</th><td data-t="compare.16" data-way="The app">Found by itself and played where it is. Settings, maps and replays stay in it.</td><td data-t="compare.17" data-way="The browser">Chosen once and kept by the browser; its files never leave your computer.</td></tr>
+        <tr><th data-t="compare.18" scope="row">Mods</th><td data-t="compare.19" data-way="The app">All 13: each downloads once, the first time you play it, and stays in your game folder.</td><td data-t="compare.20" data-way="The browser">All 13 in Chrome, Edge or Opera, and in Brave with one setting: each downloads once into your game folder. Firefox and Safari play the Community Patch and 1.04.</td></tr>
+        <tr><th data-t="compare.21" scope="row">Account, rooms, rating</th><td data-t="compare.22" data-way="The app">The same.</td><td data-t="compare.23" data-way="The browser">The same.</td></tr>
+        <tr><th data-t="compare.24" scope="row">Updates</th><td data-t="compare.25" data-way="The app">By themselves.</td><td data-t="compare.26" data-way="The browser">By themselves.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="wrap" id="features">
+    <div data-t="features.1" class="label">Features</div>
+    <h2 data-t="features.2">Everything from the lobby to the last base</h2>
+    <div class="features">
+      <div class="feature">
+        <h3 data-t="features.3">A lobby and the game in one window</h3>
+        <ul>
+          <li data-t="features.4">In the app or in a browser tab: no separate launcher, the match loads in the same window as the lobby.</li>
+          <li data-t="features.5">Global chat, the players online, and every open room with its map, host and free places.</li>
+          <li data-t="features.6">Rooms with a password if you want one, starting cash and superweapon limits.</li>
+          <li data-t="features.7">The host changes the map right in the room; the map shows with its start positions, and you click one to take it.</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <h3 data-t="features.8">Matches and bots</h3>
+        <ul>
+          <li data-t="features.9">From 1 vs 1 up to 32 players.</li>
+          <li data-t="features.10">Easy, medium and hard bots, which play on the server; set their army, color, team and start.</li>
+          <li data-t="features.11">All armies and generals of Zero Hour, teams of up to four, random starts or picked ones.</li>
+          <li data-t="features.12">In the match: the list of players, chat to all or to allies, and the settings, without leaving the game.</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <h3 data-t="features.13">Maps</h3>
+        <ul>
+          <li data-t="features.14">Every map of Zero Hour, with its picture and its start positions.</li>
+          <li data-t="features.15">Community maps on the server, like the 25 Art of Defense maps of Twinsen's pack.</li>
+          <li data-t="features.16">A map you do not have downloads by itself when you pick it or join its room.</li>
+        </ul>
+      </div>
+      <div class="feature">
+        <h3 data-t="features.17">Spectators, rating and results</h3>
+        <ul>
+          <li data-t="features.18">Watching running matches as a spectator, the whole map without fog of war and 30 seconds late, is coming to the browser.</li>
+          <li data-t="features.19">A rating for every player, which goes up and down with games against people; games with bots leave it alone.</li>
+          <li data-t="features.20">The results of each match: score, money, units and buildings made, lost and destroyed.</li>
+        </ul>
+      </div>
+      <div class="feature wide" id="mods">
+        <h3 data-t="mods.1">Mods, run by the server too</h3>
+        <ul>
+          <li data-t="mods.2">Thirteen mods besides the Community Patch and the plain Zero Hour 1.04. Each room plays one game: pick the mod when you make the room, or join a room of it.</li>
+          <li data-t="mods.3">A mod downloads once, the first time you play it, into your game folder under <code>CommandersOnlineData/Mods</code>; an update downloads only what changed.</li>
+          <li data-t="mods.4">The server runs their matches as it runs the others: no cheats to fear, no mismatches, and back into the game after a crash.</li>
+          <li data-t="mods.5">In the browser mods need Chrome, Edge or Opera, or Brave with one setting. The rating counts the games of the Community Patch.</li>
+        </ul>
+        <div class="mods">
+          <span data-t="mods.6">Contra X</span><span data-t="mods.7">C&amp;C: Shockwave Chaos</span><span data-t="mods.8">Generals 2: Revolution Project</span><span data-t="mods.9">The End of Days</span><span data-t="mods.10">Cold War Crisis</span><span data-t="mods.11">C&amp;C World War II</span><span data-t="mods.12">Korean War 2</span><span data-t="mods.13">The Power of the West</span><span data-t="mods.14">Continue</span><span data-t="mods.15">C&amp;C Tiberian Dawn Redux</span><span data-t="mods.16">C&amp;C Red Alert Redux</span><span data-t="mods.17">CnC Blast Out</span><span data-t="mods.18">Light of Five Stars</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="screens">
+    <div data-t="screens.1" class="label">Screenshots</div>
+    <h2 data-t="screens.2">How it looks</h2>
+    <div class="shots">
+      <figure><a href="/shots/2-home.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt1" src="/shots/2-home.png" alt="The home page of the client: open rooms, matches to watch, global chat and the players online" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.3"><b>Home</b>Rooms, matches to watch, chat and who is online.</figcaption></figure>
+      <figure><a href="/shots/3b-new-room.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt2" src="/shots/3b-new-room.png" alt="Making a new room: name, map, starting cash and spectators" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.4"><b>A new room</b>Pick the map and the rules, open it to everybody.</figcaption></figure>
+      <figure><a href="/shots/4-room.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt3" src="/shots/4-room.png" alt="A room of four players with their armies, colors, teams and starts, the map and the chat" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.5"><b>The room</b>Armies, colors, teams and starts, then everybody is ready.</figcaption></figure>
+      <figure><a href="/shots/3-games.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt4" src="/shots/3-games.png" alt="The rooms to join and the matches running now, which anybody may watch" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.6"><b>Custom lobby</b>Rooms to join, and the matches running now to watch.</figcaption></figure>
+      <figure><a href="/shots/4c-room-map-download.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt5" src="/shots/4c-room-map-download.png" alt="A room on a custom map that a player downloads, with the progress shown to everybody" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.7"><b>Custom maps</b>A missing map downloads by itself, and the room sees it.</figcaption></figure>
+      <figure><a href="/shots/8-match-players.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt6" src="/shots/8-match-players.png" alt="The players of a running match, with one who lost the connection" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.8"><b>In the match</b>Who plays, who left, who lost the connection.</figcaption></figure>
+      <figure><a href="/shots/9b-match-menu-pause.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt7" src="/shots/9b-match-menu-pause.png" alt="The menu of the match with the chat beside it, and a player asking for a pause in a yellow strip" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.9"><b>Menu and pause</b>Chat beside the menu, a pause when most agree.</figcaption></figure>
+      <figure><a href="/shots/12-match-waiting.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt8" src="/shots/12-match-waiting.png" alt="The match waits for two players who lost the connection, with votes to kick them or to wait a minute more" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.10"><b>Lost connection</b>The match waits; the others vote to wait or kick.</figcaption></figure>
+      <figure><a href="/shots/2c-home-rejoin.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt9" src="/shots/2c-home-rejoin.png" alt="After a crash the client offers to go back into the match, with the time left to come back" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.11"><b>Back into the game</b>After a crash, one click returns you to the match.</figcaption></figure>
+      <figure><a href="/shots/12b-match-paused.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt10" src="/shots/12b-match-paused.png" alt="A paused match with the time left and the vote of all players to go on" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.12"><b>Paused</b>A minute to breathe; all players together go on.</figcaption></figure>
+      <figure><a href="/shots/6-results.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt11" src="/shots/6-results.png" alt="The results of a match with the score and the rating of each player" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.13"><b>Results</b>Score, units, buildings and the change of rating.</figcaption></figure>
+      <figure><a href="/shots/6c-results-charts.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt12" src="/shots/6c-results-charts.png" alt="The charts of one player through the match: income, spending, score, units and buildings" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.14"><b>The match in charts</b>Income, spending, units and buildings minute by minute.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="wrap" id="servers">
+    <div class="status">
+      <div class="label live off" id="status-live"><i></i><span id="status-state" data-t="live">Live</span></div>
+      <h2 data-t="serversTitle">Game servers</h2>
+      <div class="numbers">
+        <div class="number"><b data-t="servers.1" id="n-online">–</b><span class="label" data-t="online">Players online</span></div>
+        <div class="number"><b data-t="servers.2" id="n-playing">–</b><span class="label" data-t="playing">In games</span></div>
+        <div class="number"><b data-t="servers.3" id="n-games">–</b><span class="label" data-t="games">Games now</span></div>
+        <div class="number"><b data-t="servers.4" id="n-max">–</b><span class="label" data-t="maxGames">Max games at once</span></div>
+      </div>
+      <div class="countries" id="countries"></div>
+      <p class="note" id="status-note"></p>
+      <p class="note" data-t="privacy">The servers show by country only, never by name or address.</p>
+    </div>
+  </section>
+
+  <section class="wrap" id="first">
+    <div data-t="first.1" class="label">Your first match</div>
+    <h2 data-t="first.2">From the page to the battle</h2>
+    <ol class="first">
+      <li data-t="first.3"><b>Start</b><a href="#download">Download the app</a> and start it: it finds your Zero Hour by itself. Or press <a href="/app/">PLAY</a> in Chrome, Edge or Brave and choose the folder of your Zero Hour.</li>
+      <li data-t="first.4"><b>Sign up</b>Pick a name and a password. Commanders Online has accounts of its own, not those of Steam or EA.</li>
+      <li data-t="first.5"><b>Find a room</b>Join an open room, or make your own and wait for players. Add bots to fill the places.</li>
+      <li data-t="first.6"><b>Battle</b>Pick your army and start, press ready, and the host starts the match for everybody.</li>
+    </ol>
+    <p data-t="first.7" class="note">Looking for players, or found a bug? Come to <a href="https://discord.gg/f4Y4U4DkNc" target="_blank" rel="noopener">our Discord</a>.</p>
+  </section>
+
+  <section class="wrap" id="faq">
+    <div data-t="faq.1" class="label">Questions</div>
+    <h2 data-t="faq.2">FAQ</h2>
+    <div class="faq">
+      <details><summary data-t="faq.3">Does it change my game?</summary><p data-t="faq.4">No. The app plays your Zero Hour as it is and keeps its own settings, maps, replays and mods in the folder <code>CommandersOnlineData</code> inside it. The page reads the files of your game in the tab and uploads none of them; into the folder it writes only the mods you play, under <code>CommandersOnlineData/Mods</code>, and its options stay in the storage of the browser.</p></details>
+      <details><summary data-t="faq.5">Can I play mods?</summary><p data-t="faq.6">Yes, <a href="#mods">thirteen of them</a>, from Contra X and Shockwave Chaos to Generals 2: Revolution Project. Make a room of one or join one: the mod downloads once, the first time you play it, and an update downloads only what changed. The server runs their matches like any other. In the browser mods need Chrome, Edge or Opera, or Brave with one setting turned on; Firefox and Safari play the Community Patch and Zero Hour 1.04.</p></details>
+      <details><summary data-t="faq.7">Why is the app faster?</summary><p data-t="faq.8">The browser runs the game in WebAssembly and draws it through WebGL or WebGPU. The app runs the game engine as a normal program with the game's own renderer, so less stands between the game and your graphics card.</p></details>
+      <details><summary data-t="faq.9">Is the app safe to run?</summary><p data-t="faq.10">It is a small program that shows the lobby of this site and starts the game. It is not signed yet, so Windows may warn about it the first time: choose <b>More info</b>, then <b>Run anyway</b>. It changes nothing in your Zero Hour: its own files stay in <code>CommandersOnlineData</code>. On a Mac, allow it once in System Settings → Privacy &amp; Security → Open Anyway.</p></details>
+      <details><summary data-t="faq.11">Can I switch between the app and the browser?</summary><p data-t="faq.12">Any time. It is the same account, the same rating and the same rooms; players in the app and in the browser play together.</p></details>
+      <details><summary data-t="faq.13">Linux: what do I need?</summary><p data-t="faq.14">Zero Hour from Steam, played with Proton as you play it now, and a Linux from 2022 or later (glibc 2.35). Unpack the download and run <code>CommandersOnline</code> in its folder: it brings what it needs to draw the lobby, finds Steam's Proton and starts the game with it.</p></details>
+      <details><summary data-t="faq.15">Which folder do I choose in the browser?</summary><p data-t="faq.16">The folder of Zero Hour, the one with <code>INIZH.big</code> in it. With Steam that is <code>steamapps/common/Command &amp; Conquer Generals - Zero Hour</code>, which also holds the base game in <code>ZH_Generals</code>; in Steam, right-click the game, <b>Manage</b>, <b>Browse local files</b>. No game yet? It is on <a href="https://store.steampowered.com/app/2732960/" target="_blank" rel="noreferrer">Steam</a>, and in <a href="https://www.ea.com/games/command-and-conquer/command-and-conquer-the-ultimate-collection" target="_blank" rel="noreferrer">The Ultimate Collection in the EA app</a>.</p></details>
+      <details><summary data-t="faq.17">Why does the browser ask to upload the files?</summary><p data-t="faq.18">That is how browsers name letting a page read a folder. The files are read in the tab, on your computer, and none of them are sent anywhere.</p></details>
+      <details><summary data-t="faq.19">Can I play with people on other online services?</summary><p data-t="faq.20">No. A match of Commanders Online runs on its server, so everybody in it plays through Commanders Online.</p></details>
+      <details><summary data-t="faq.21">How does the server stop cheats?</summary><p data-t="faq.22">The server runs the battle and sends each player only what that player may see, so a map hack has nothing to show.</p></details>
+      <details><summary data-t="faq.23">What happens when my connection drops or the tab closes?</summary><p data-t="faq.24">The match pauses and waits for you, up to three minutes in all. The other players see who is gone and how long the game still waits; when a minute is left they can vote to wait another minute, as often as they like, or vote to go on without you. Open the page again and it puts you back into the same match.</p></details>
+      <details><summary data-t="faq.25">What does Beta mean?</summary><p data-t="faq.26">It is a public test. Things may break, ratings and accounts may be reset, and the servers may restart for updates. Every bug you report helps.</p></details>
+      <details><summary data-t="faq.27">Does it work on a Mac?</summary><p data-t="faq.28">Yes: the app for Macs with Apple Silicon and macOS 26 or later, or the browser. Both need the folder of an installed Zero Hour, which on a Mac means a copy of it from a PC, or an installation through Wine or CrossOver.</p></details>
+      <details><summary data-t="faq.29">Is it official?</summary><p data-t="faq.30">No. It is an unofficial project of the community, not affiliated with Electronic Arts. It needs a copy of the game that you own.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span data-t="disclaimer">An unofficial community project. Not affiliated with Electronic Arts.</span>
+    <span><a href="https://discord.gg/f4Y4U4DkNc" target="_blank" rel="noopener">Discord</a> · © 2026 Commanders Online</span>
+  </div>
+</footer>
+
+<script>
+// The texts that the script writes; the others are in the page.
+const EN = {
+  statusOff: "No connection",
+  noServers: "No game server is connected right now: new games wait for one.",
+  full: "All game servers are busy: a new game starts once a server is free.",
+  unknownCountry: "Country not given",
+  servers: { one: "{0} server", other: "{0} servers" },
+  heroLive: "{0} online · {1} in games",
+  discordOnline: "{0} online",
+  discordMembers: { one: "{0} member", other: "{0} members" },
+  // What each app needs, before its size; {0} of the Mac's is the macOS it needs at least.
+  needs: { windows: "Windows 10 or 11", mac: "Apple Silicon · macOS {0}+", linux: "Steam's Proton", android: "APK" },
+};
+// The English of the page, by key: what a language without a text of a key shows.
+const PAGE = {};
+const ALTS = {};
+document.querySelectorAll("[data-t]").forEach(e => { PAGE[e.dataset.t] = e.innerHTML; });
+document.querySelectorAll("[data-t-alt]").forEach(e => { ALTS[e.dataset.tAlt] = e.alt; });
+Object.keys(PAGE).forEach(key => { if (EN[key] === undefined) EN[key] = PAGE[key]; });
+
+// The languages of the site and of the lobby, which reads the same choice: the one chosen here, else the first of the
+// browser's that there is, else English. Each but English has its texts in /i18n/<code>.json: page (the texts of the
+// page by key), alt (those of its pictures) and script (those the script writes, as EN has them).
+// Each by its own name and its flag in /flags: Britain's for English, Brazil's for its Portuguese, the Arab League's for
+// Arabic, which more than one country speaks.
+const LANGUAGES = [
+  ["en", "English", "gb"], ["uk", "Українська", "ua"], ["ru", "Русский", "ru"], ["es", "Español", "es"],
+  ["pt-BR", "Português (Brasil)", "br"], ["de", "Deutsch", "de"], ["fr", "Français", "fr"], ["pl", "Polski", "pl"],
+  ["tr", "Türkçe", "tr"], ["ar", "العربية", "arab"], ["zh-Hans", "简体中文", "cn"],
+];
+const LANGUAGE_KEY = "commanders.language";
+const RIGHT_TO_LEFT = new Set(["ar"]);
+
+function storedLanguage() {
+  try { return window.localStorage.getItem(LANGUAGE_KEY); } catch (e) { return null; }
+}
+
+function chooseLanguage() {
+  const codes = LANGUAGES.map(l => l[0]);
+  const stored = storedLanguage();
+  if (stored && codes.includes(stored)) return stored;
+  for (const wanted of (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"])) {
+    const w = String(wanted).toLowerCase();
+    if (w.startsWith("zh")) return "zh-Hans";
+    if (w === "pt" || w.startsWith("pt-")) return "pt-BR";
+    const code = codes.find(c => w === c.toLowerCase() || w.startsWith(c.toLowerCase() + "-"));
+    if (code) return code;
+  }
+  return "en";
+}
+
+let lang = "en";
+let dictionary = EN;
+let status = null;
+let statusFailed = false;
+const format = (text, ...values) => values.reduce((t, v, i) => t.replace("{" + i + "}", v), text);
+const texts = () => dictionary;
+// Arabic counts with the digits of the game, 0 to 9.
+const numberLocale = () => (lang === "ar" ? "ar-u-nu-latn" : lang);
+
+function showPage(page, alts) {
+  document.querySelectorAll("[data-t]").forEach(e => { e.innerHTML = page[e.dataset.t] !== undefined ? page[e.dataset.t] : PAGE[e.dataset.t]; });
+  document.querySelectorAll("[data-t-alt]").forEach(e => { e.alt = alts[e.dataset.tAlt] !== undefined ? alts[e.dataset.tAlt] : ALTS[e.dataset.tAlt]; });
+  // The headings of the comparison, which a narrow screen writes before each of its cells.
+  const heads = [...document.querySelectorAll(".compare thead th")].map(th => th.textContent);
+  document.querySelectorAll(".compare tbody tr").forEach(tr => tr.querySelectorAll("td").forEach((td, i) => { td.dataset.way = heads[i + 1] || ""; }));
+  fitTopBar();
+}
+
+// The links of the top bar show only when they fit between the brand and the buttons in the language shown: the bar
+// grows wider than the page first, and drops the links only when that is not enough; on a phone, the brand's words go
+// last.
+function fitTopBar() {
+  const header = document.querySelector("header");
+  const wrap = header.querySelector(".wrap");
+  const over = () => wrap.scrollWidth > wrap.clientWidth + 1;
+  header.classList.remove("wide", "tight", "compact");
+  if (over()) header.classList.add("wide");
+  if (over()) header.classList.add("tight");
+  if (over()) header.classList.add("compact");
+}
+
+window.addEventListener("resize", fitTopBar);
+if (document.fonts) document.fonts.ready.then(fitTopBar);
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = RIGHT_TO_LEFT.has(code) ? "rtl" : "ltr";
+  showPickedLanguage(code);
+  if (code === "en") {
+    dictionary = EN;
+    showPage({}, {});
+    refreshTexts();
+    return;
+  }
+  fetch("/i18n/" + code + ".json")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(json => {
+      if (lang !== code) return;
+      dictionary = Object.assign({}, EN, json.page || {}, json.script || {});
+      showPage(json.page || {}, json.alt || {});
+      refreshTexts();
+    })
+    // Its texts did not come: the page stays in English, and the choice is kept for the next visit.
+    .catch(() => { if (lang === code) { lang = "en"; document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; } });
+}
+
+// The texts the script made, again in the language now shown.
+function refreshTexts() {
+  showStatus();
+  showApps(appIndex);
+  if (discordInvite) showDiscord(discordInvite);
+}
+
+// The game servers right now: /api/status of the lobby, which serves this site, every 15 seconds while the page shows.
+function countryName(code) {
+  if (!code) return texts().unknownCountry;
+  try { return new Intl.DisplayNames([lang, "en"], { type: "region" }).of(code) || code; } catch (e) { return code; }
+}
+
+// The flag of a country, from flags/ (flag-icons, MIT); its code where there is none.
+function flagOf(code) {
+  const box = element("div", "flag");
+  const showCode = () => box.replaceChildren(element("div", "code", code || "—"));
+  if (!code || !/^[A-Za-z]{2}$/.test(code)) {
+    showCode();
+    return box;
+  }
+  const img = element("img");
+  img.src = "/flags/" + code.toLowerCase() + ".svg";
+  img.alt = code;
+  img.width = 44;
+  img.height = 33;
+  img.onerror = showCode;
+  box.append(img);
+  return box;
+}
+
+function element(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function showStatus() {
+  const live = document.getElementById("status-live");
+  live.classList.toggle("off", statusFailed || !status);
+  document.getElementById("status-state").textContent = statusFailed ? texts().statusOff : texts().live;
+  const hero = document.getElementById("hero-live");
+  hero.classList.toggle("off", statusFailed || !status);
+  if (!status) return;
+  const number = n => n.toLocaleString(numberLocale());
+  const heroText = document.getElementById("hero-live-text");
+  heroText.replaceChildren();
+  const [online, rest] = texts().heroLive.split("{0}");
+  const [inGames, after] = rest.split("{1}");
+  heroText.append(online, element("b", "", number(status.online)), inGames, element("b", "", number(status.playing)), after);
+  document.getElementById("n-online").textContent = number(status.online);
+  document.getElementById("n-playing").textContent = number(status.playing);
+  document.getElementById("n-games").textContent = number(status.games);
+  document.getElementById("n-max").textContent = number(status.maxGames);
+  const plural = new Intl.PluralRules(lang);
+  document.getElementById("countries").replaceChildren(...status.servers.map(c => {
+    const row = element("div", "country");
+    row.append(flagOf(c.country));
+    const name = element("div", "name", countryName(c.country));
+    name.append(element("small", "", format(texts().servers[plural.select(c.servers)] || texts().servers.other, number(c.servers))));
+    row.append(name);
+    const bar = element("div", "bar");
+    const fill = element("i");
+    fill.style.width = (c.maxGames > 0 ? Math.min(100, 100 * c.games / c.maxGames) : 0) + "%";
+    bar.append(fill);
+    row.append(bar);
+    const load = element("div", "load");
+    load.append(element("b", "", number(c.games)), " / " + number(c.maxGames));
+    row.append(load);
+    return row;
+  }));
+  document.getElementById("status-note").textContent =
+    status.servers.length === 0 ? texts().noServers : status.freeGames <= 0 ? texts().full : "";
+}
+
+function loadStatus() {
+  if (document.visibilityState === "hidden") return;
+  fetch("/api/status", { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(json => { status = json; statusFailed = false; showStatus(); })
+    .catch(() => { statusFailed = true; showStatus(); });
+}
+
+loadStatus();
+setInterval(loadStatus, 15000);
+document.addEventListener("visibilitychange", loadStatus);
+
+// The Discord server, from its public invite (which the API of Discord gives any site): its icon and name, and how many
+// people are in it and online. The card stays a plain link to the invite without them.
+const DISCORD_INVITE = "f4Y4U4DkNc";
+
+function withNumber(target, text, number) {
+  const [before, after] = text.split("{0}");
+  target.replaceChildren(before, element("b", "", number), after);
+}
+
+function showDiscord(invite) {
+  const guild = invite.guild || {};
+  if (guild.name) document.getElementById("discord-name").textContent = guild.name;
+  if (guild.id && guild.icon) document.getElementById("discord-icon").src = "https://cdn.discordapp.com/icons/" + guild.id + "/" + guild.icon + ".png?size=128";
+  const online = invite.approximate_presence_count;
+  const members = invite.approximate_member_count;
+  if (typeof online !== "number" || typeof members !== "number") return;
+  const plural = new Intl.PluralRules(lang);
+  withNumber(document.getElementById("discord-online"), texts().discordOnline, online.toLocaleString(numberLocale()));
+  withNumber(document.getElementById("discord-members"), texts().discordMembers[plural.select(members)] || texts().discordMembers.other, members.toLocaleString(numberLocale()));
+  document.getElementById("discord-counts").hidden = false;
+}
+
+// Once at the start and every five minutes while the page shows; a page opened behind others asks when it shows first.
+let discordShown = false;
+let discordInvite = null;
+
+function loadDiscord() {
+  if (document.visibilityState === "hidden") return;
+  fetch("https://discord.com/api/v10/invites/" + DISCORD_INVITE + "?with_counts=true")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(invite => { discordShown = true; discordInvite = invite; showDiscord(invite); })
+    .catch(() => {});
+}
+
+loadDiscord();
+setInterval(loadDiscord, 300000);
+document.addEventListener("visibilitychange", () => { if (!discordShown) loadDiscord(); });
+
+// The apps of every system, which any device may download (every option is offered,
+// so that even a PC can download the APK), from /download/index.json of the site: {"version", "windows", "mac", "linux-app",
+// "android": {"file", "size", "sha256"}}, the Mac's also with "minimumMacOS". The visitor's own system comes first and lit;
+// the browser where it has no app (an iPhone, an iPad, ChromeOS). The lobby's apps.ts tells the systems apart alike.
+function deviceSystem() {
+  const ua = navigator.userAgent;
+  const platform = (navigator.userAgentData && navigator.userAgentData.platform) || "";
+  const touch = navigator.maxTouchPoints || 0;
+  const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  if (/Android/.test(ua) || platform === "Android") return "android";
+  // iPadOS says it is a Mac, with a touch screen.
+  if (/iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return "ios";
+  if (/CrOS/.test(ua) || platform === "Chrome OS") return null;
+  // Chrome on an Android tablet shows the desktop site and says Linux, with a touch screen as its main pointer.
+  if (/Linux/.test(ua) && touch > 1 && coarse) return "android";
+  if (/Macintosh|Mac OS X/.test(ua) || platform === "macOS") return "mac";
+  if (/Windows/.test(ua) || platform === "Windows") return "windows";
+  if (/Linux|X11/.test(ua) || platform === "Linux") return "linux";
+  return null;
+}
+
+function sizeOf(bytes) {
+  const mb = bytes / (1024 * 1024);
+  return mb.toLocaleString(numberLocale(), { maximumFractionDigits: mb < 10 ? 1 : 0 }) + " MB";
+}
+
+// The entry of a system: the bundle for Linux is under "linux-app" since 13 Nov 2026 (the apps of before read "linux" and hung
+// on its download), under "linux" in the index of a kit of before.
+function entryOf(index, system) {
+  if (!index) return null;
+  return system === "linux" ? index["linux-app"] || index.linux : index[system];
+}
+
+// With the start of the hash of its content, so that no cache gives the file of the release before under the same name.
+function downloadOf(entry) {
+  return "/download/" + entry.file.split("/").map(encodeURIComponent).join("/") + (entry.sha256 ? "?v=" + entry.sha256.slice(0, 8) : "");
+}
+
+const platforms = document.getElementById("platforms");
+const platformTiles = [...platforms.children];
+
+function showApps(index) {
+  const own = deviceSystem();
+  let lead = null;
+  platformTiles.forEach(tile => {
+    const system = tile.dataset.system;
+    if (system === "browser") return;
+    const entry = entryOf(index, system);
+    const ready = !!(entry && entry.file);
+    // Until the index comes, the apps every kit has wait with their button off; one the index does not name goes.
+    tile.hidden = index ? !ready : system === "mac";
+    const button = tile.querySelector(".big");
+    if (ready) {
+      button.href = downloadOf(entry);
+      button.classList.remove("off");
+      button.removeAttribute("aria-disabled");
+    } else {
+      button.removeAttribute("href");
+      button.classList.add("off");
+      button.setAttribute("aria-disabled", "true");
+    }
+    const minimum = String((entry && entry.minimumMacOS) || "26.0").replace(/\.0$/, "");
+    const needs = system === "mac" ? format(texts().needs.mac, minimum) : texts().needs[system];
+    tile.querySelector(".needs").textContent = ready && entry.size ? needs + " · " + sizeOf(entry.size) : needs;
+    if (system === own && !tile.hidden) lead = tile;
+  });
+  lead = lead || platformTiles.find(tile => tile.dataset.system === "browser");
+  platformTiles.forEach(tile => tile.classList.toggle("lead", tile === lead));
+  platforms.append(lead, ...platformTiles.filter(tile => tile !== lead));
+}
+
+let appIndex = null;
+showApps(null);
+fetch("/download/index.json", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(index => { appIndex = index; showApps(index); })
+  .catch(() => {});
+
+// The picker of the language, and the language this visit starts in.
+const languageButton = document.getElementById("language-button");
+const languageMenu = document.getElementById("language-menu");
+LANGUAGES.forEach(([code, name, flag]) => {
+  const item = element("li");
+  item.setAttribute("role", "option");
+  item.dataset.code = code;
+  item.tabIndex = -1;
+  const image = element("img", "flag");
+  image.src = "/flags/" + flag + ".svg";
+  image.alt = "";
+  image.width = 24;
+  image.height = 18;
+  // Each name in its own language and direction; the flags stay in one column in the direction of the page.
+  const label = element("span", "", name);
+  label.lang = code;
+  label.dir = RIGHT_TO_LEFT.has(code) ? "rtl" : "ltr";
+  item.append(image, label);
+  languageMenu.append(item);
+});
+const languageItems = [...languageMenu.children];
+
+function showPickedLanguage(code) {
+  const [, name, flag] = LANGUAGES.find(l => l[0] === code) || LANGUAGES[0];
+  document.getElementById("language-flag").src = "/flags/" + flag + ".svg";
+  languageButton.setAttribute("aria-label", name);
+  languageButton.title = name;
+  languageItems.forEach(item => item.setAttribute("aria-selected", String(item.dataset.code === code)));
+}
+
+function openLanguageMenu(open, focusPicked) {
+  languageMenu.hidden = !open;
+  languageButton.setAttribute("aria-expanded", String(open));
+  if (open && focusPicked) (languageItems.find(item => item.dataset.code === lang) || languageItems[0]).focus();
+}
+
+function pickLanguage(code) {
+  openLanguageMenu(false);
+  languageButton.focus();
+  try { window.localStorage.setItem(LANGUAGE_KEY, code); } catch (e) { /* not kept: this visit only */ }
+  if (code !== lang) setLanguage(code);
+}
+
+languageButton.addEventListener("click", () => openLanguageMenu(languageMenu.hidden, false));
+languageButton.addEventListener("keydown", event => {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); openLanguageMenu(true, true); }
+});
+languageMenu.addEventListener("click", event => {
+  const item = event.target.closest("li");
+  if (item) pickLanguage(item.dataset.code);
+});
+languageMenu.addEventListener("keydown", event => {
+  const at = languageItems.indexOf(document.activeElement);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const next = (at + (event.key === "ArrowDown" ? 1 : languageItems.length - 1)) % languageItems.length;
+    languageItems[next].focus();
+  } else if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    if (at >= 0) pickLanguage(languageItems[at].dataset.code);
+  } else if (event.key === "Escape") {
+    openLanguageMenu(false);
+    languageButton.focus();
+  } else if (event.key === "Tab") {
+    openLanguageMenu(false);
+  }
+});
+// A click anywhere else closes the list.
+document.addEventListener("click", event => {
+  if (!languageMenu.hidden && !event.target.closest(".language")) openLanguageMenu(false);
+});
+setLanguage(chooseLanguage());
+
+</script>
+</body>
+</html>

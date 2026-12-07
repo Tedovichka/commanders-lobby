@@ -1,0 +1,217 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             xmlns:views="using:Lobby.Client.Views"
+             x:Class="Lobby.Client.Views.RoomView"
+             x:DataType="vm:RoomViewModel">
+  <Grid RowDefinitions="Auto,*">
+
+    <!-- Header -->
+    <Border Height="88" Background="{StaticResource BarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*" Margin="28,0" ColumnSpacing="24">
+        <Button Classes="secondary" Width="44" Height="44" Padding="0" Command="{Binding LeaveCommand}" ToolTip.Tip="{l:Tr Room.Leave}">
+          <Path Data="M12.5,4 L6.5,10 L12.5,16" Stroke="{StaticResource TextBrush}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round" />
+        </Button>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Classes="h2" FontSize="32" Text="{Binding Title}" />
+          <TextBlock Classes="muted" FontSize="15" Text="{Binding Subtitle}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,420" Margin="28,24" ColumnSpacing="24">
+
+      <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="16">
+        <!-- Slots -->
+        <Border Classes="card" Padding="0">
+          <StackPanel>
+            <Grid ColumnDefinitions="44,*,210,90,130,96" Margin="20,14" ColumnSpacing="12">
+              <TextBlock Classes="faint" Text="№" />
+              <TextBlock Grid.Column="1" Classes="faint" Text="{l:Tr Col.Player}" />
+              <TextBlock Grid.Column="2" Classes="faint" Text="{l:Tr Col.Army}" />
+              <TextBlock Grid.Column="3" Classes="faint" Text="{l:Tr Col.Color}" />
+              <TextBlock Grid.Column="4" Classes="faint" Text="{l:Tr Col.Team}" />
+              <TextBlock Grid.Column="5" Classes="faint" Text="{l:Tr Col.Status}" HorizontalAlignment="Right" />
+            </Grid>
+            <Rectangle Height="1" Fill="{StaticResource LineBrush}" />
+            <!-- Up to 32 places: eight rows show, the rest scroll -->
+            <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding Slots}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SlotRow">
+                    <Border BorderBrush="{StaticResource SoftLineBrush}" BorderThickness="0,0,0,1" Padding="20,0" MinHeight="54"
+                            Classes.mine="{Binding IsMine}">
+                      <Border.Styles>
+                        <Style Selector="Border.mine">
+                          <Setter Property="Background" Value="#1A2029" />
+                        </Style>
+                      </Border.Styles>
+                      <Grid ColumnDefinitions="44,*,210,90,130,96" ColumnSpacing="12" VerticalAlignment="Center">
+                        <TextBlock Classes="faint" FontSize="16" Text="{Binding Number}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Path Data="M2.5,12.5 L3.5,5 L6.5,8 L8,3.5 L9.5,8 L12.5,5 L13.5,12.5 Z" Stroke="#F2C14E" StrokeThickness="1.5"
+                                IsVisible="{Binding IsHost}" VerticalAlignment="Center" />
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Name}" Opacity="{Binding NameOpacity}" IsVisible="{Binding ShowName}" />
+                          <!-- The host fills open slots with bots and picks how hard they play -->
+                          <Button Classes="secondary" Height="36" Padding="14,0" Content="{l:Tr Room.AddBot}" Command="{Binding AddBotCommand}"
+                                  IsVisible="{Binding CanAddBot}" ToolTip.Tip="{l:Tr Room.AddBotTip}" />
+                          <ComboBox ItemsSource="{Binding DifficultyOptions}" SelectedItem="{Binding Difficulty}"
+                                    IsVisible="{Binding CanEditBot}" MinWidth="170">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="vm:DifficultyOption">
+                                <TextBlock Text="{Binding Name}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                          <Button Classes="secondary" Width="36" Height="36" Padding="0" Command="{Binding RemoveBotCommand}"
+                                  IsVisible="{Binding CanEditBot}" ToolTip.Tip="{l:Tr Room.RemoveBotTip}">
+                            <Path Data="M4,4 L12,12 M12,4 L4,12" Stroke="{StaticResource TextBrush}" StrokeThickness="1.8" StrokeLineCap="Round" />
+                          </Button>
+                        </StackPanel>
+
+                        <!-- The player's own slot, and the host's bots, can be changed -->
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding ArmyOptions}" SelectedItem="{Binding Army}"
+                                  IsVisible="{Binding IsEditable}" HorizontalAlignment="Stretch" MaxDropDownHeight="420">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ArmyOption">
+                              <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Grid.Column="2" Classes="muted" Text="{Binding ArmyText}" IsVisible="{Binding IsOther}" VerticalAlignment="Center" />
+
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding ColorOptions}" SelectedItem="{Binding Color}"
+                                  IsVisible="{Binding IsEditable}" HorizontalAlignment="Stretch">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ColorOption">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Width="20" Height="20" CornerRadius="3" Background="{Binding Brush}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Border Grid.Column="3" Width="22" Height="22" CornerRadius="3" Background="{Binding ColorBrush}" HorizontalAlignment="Left"
+                                IsVisible="{Binding IsOther}" />
+
+                        <ComboBox Grid.Column="4" ItemsSource="{Binding TeamOptions}" SelectedItem="{Binding Team}" IsVisible="{Binding IsEditable}" HorizontalAlignment="Stretch">
+                          <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NumberOption">
+                              <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                          </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Grid.Column="4" Classes="muted" Text="{Binding TeamText}" IsVisible="{Binding IsOther}" VerticalAlignment="Center" />
+
+                        <!-- The start is picked on the map only -->
+                        <Panel Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Status}" Foreground="#F2C14E" FontWeight="SemiBold" IsVisible="{Binding StatusHost}" />
+                          <TextBlock Text="{Binding Status}" Classes="good" FontWeight="SemiBold" IsVisible="{Binding StatusGood}" />
+                          <TextBlock Text="{Binding Status}" Classes="muted" IsVisible="{Binding StatusWaiting}" />
+                        </Panel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
+        </Border>
+
+        <!-- Room chat -->
+        <Border Grid.Row="1" Classes="card" Padding="20,16">
+          <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+            <TextBlock Classes="label" FontSize="16" Text="{l:Tr Room.Chat}" />
+            <ScrollViewer Grid.Row="1">
+              <ItemsControl ItemsSource="{Binding Chat}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ChatLine">
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,6" FontSize="15">
+                      <Run Text="{Binding From}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                      <Run Text=" " />
+                      <Run Text="{Binding Text}" Foreground="#D3D9E0" />
+                    </TextBlock>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBox Grid.Row="2" Text="{Binding ChatText}" PlaceholderText="{l:Tr Common.Message}" MinHeight="40" FontSize="15">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding SendChatCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- Map, settings, ready and start -->
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
+        <Border Classes="card" Padding="18">
+          <StackPanel Spacing="12">
+            <views:MapPreview Height="280" Markers="{Binding Markers}" Picture="{Binding Picture}" PickCommand="{Binding PickStartCommand}" ClearCommand="{Binding ClearStartCommand}" />
+            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsGuest}">
+              <TextBlock Classes="h3" FontSize="22" Text="{Binding MapName}" />
+              <TextBlock Grid.Column="1" Classes="muted" FontSize="15" Text="{Binding MapPlayers}" VerticalAlignment="Center" />
+            </Grid>
+            <!-- The host changes the map here, as in the lobby of the game -->
+            <ComboBox ItemsSource="{Binding Maps}" SelectedItem="{Binding Map}" HorizontalAlignment="Stretch" MaxDropDownHeight="360"
+                      IsVisible="{Binding IsHost}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MapChoice">
+                  <TextBlock Text="{Binding Display}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Classes="muted" FontSize="14" Text="{Binding MapStatus}" IsVisible="{Binding HasMapStatus}" TextWrapping="Wrap" />
+            <Button Classes="secondary" HorizontalAlignment="Left" Content="{l:Tr Room.MapRetry}" Command="{Binding RetryMapCommand}"
+                    IsVisible="{Binding CanRetryMap}" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="1" Classes="card" Padding="18">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="label" FontSize="16" Text="{l:Tr Room.Settings}" />
+            <!-- The guests read the settings -->
+            <StackPanel Spacing="10" IsVisible="{Binding IsGuest}">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="muted" Text="{l:Tr Room.StartingCash}" /><TextBlock Grid.Column="1" Text="{Binding Cash}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="muted" Text="{l:Tr Room.Superweapons}" /><TextBlock Grid.Column="1" Text="{Binding Superweapons}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="muted" Text="{l:Tr Room.Spectators}" /><TextBlock Grid.Column="1" Text="{Binding Spectators}" /></Grid>
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="muted" Text="{l:Tr Room.Rated}" /><TextBlock Grid.Column="1" Text="{Binding RatedText}" /></Grid>
+            </StackPanel>
+            <!-- The host changes them here, as in the lobby of the game -->
+            <StackPanel Spacing="2" IsVisible="{Binding IsHost}">
+              <Grid ColumnDefinitions="*,150" Margin="0,0,0,4">
+                <TextBlock Classes="muted" Text="{l:Tr Room.StartingCash}" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding CashOptions}" SelectedItem="{Binding EditCash}" HorizontalAlignment="Stretch" />
+              </Grid>
+              <UniformGrid Columns="2">
+                <CheckBox Content="{l:Tr Room.Rated}" IsChecked="{Binding EditRated}" IsEnabled="{Binding !HasBots}" ToolTip.Tip="{l:Tr Room.RatedBots}" />
+                <CheckBox Content="{l:Tr Games.LimitSuperweapons}" IsChecked="{Binding EditLimitSuperweapons}" />
+                <CheckBox Content="{l:Tr Room.Spectators}" IsChecked="{Binding EditAllowSpectators}" />
+                <CheckBox Content="{l:Tr Room.SpectatorDelayShort}" IsChecked="{Binding EditSpectatorDelay}" IsEnabled="{Binding EditAllowSpectators}" />
+              </UniformGrid>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="3" Spacing="10">
+          <TextBlock Classes="faint" Text="{Binding StartHint}" TextWrapping="Wrap" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Height="60" Content="{Binding ReadyText}" Command="{Binding ToggleReadyCommand}" IsEnabled="{Binding CanBeReady}"
+                  IsVisible="{Binding IsGuest}" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Height="60" Content="{l:Tr Room.Start}" Command="{Binding StartCommand}"
+                  IsVisible="{Binding IsHost}" IsEnabled="{Binding CanStart}" />
+        </StackPanel>
+      </Grid>
+    </Grid>
+
+    <!-- The custom map downloads: a card in the middle; Cancel leaves the room, for whoever does not want the map -->
+    <Border Grid.Row="0" Grid.RowSpan="2" Classes="card" Width="520" Padding="32,28" HorizontalAlignment="Center" VerticalAlignment="Center"
+            BorderBrush="{StaticResource AccentBrush}" IsVisible="{Binding IsDownloadingMap}">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="label" FontSize="16" Text="{l:Tr Room.MapDownload}" />
+        <TextBlock Classes="h3" FontSize="22" Text="{Binding DownloadingMapName}" TextTrimming="CharacterEllipsis" />
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding MapDownloadPercent}" Height="12" MinHeight="12" CornerRadius="6"
+                     Foreground="{StaticResource AccentBrush}" Background="{StaticResource RaisedBrush}" />
+        <Button Classes="secondary" HorizontalAlignment="Right" Width="180" Content="{l:Tr Common.Cancel}" Command="{Binding LeaveCommand}" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

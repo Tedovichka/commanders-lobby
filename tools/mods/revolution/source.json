@@ -1,0 +1,34 @@
+{
+  "id": "revolution",
+  "version": "3.0-20261104r1",
+  "title": "Generals 2: Revolution Project",
+  "release": "3.0",
+  "dataChecksum": "90575019",
+  "base": { "game": "zh104", "communityPatch": false },
+  "hide": [ "Data/Scripts", "Data/WaterPlane" ],
+  "downloads": [
+    { "file": "RevolutionSetup.exe", "bytes": 1383901326, "md5": "a13a23ba8345861eeecaf2b45879e11f", "page": "https://www.moddb.com/mods/cc-generals-revolution/downloads/revolution-project-version-30", "installer": "sim" }
+  ],
+  "archives": [
+    "0RW3D4.big", "0RW3D3.big", "0RW3D2.big", "0RW3D1.big",
+    "0RTexures4.big", "0RTexures3.big", "0RTexures2.big", "0RTexures1.big", "0RTerr.big"
+  ],
+  "loose": [
+    { "download": "RevolutionSetup.exe", "from": "Data/INI", "path": "Data/INI" },
+    { "download": "RevolutionSetup.exe", "from": "Data/Scripts", "path": "Data/Scripts" },
+    { "download": "RevolutionSetup.exe", "from": "Data/AUDIO", "path": "Data/Audio" },
+    { "download": "RevolutionSetup.exe", "from": "Data/WaterPlane", "path": "Data/WaterPlane" },
+    { "download": "RevolutionSetup.exe", "from": "Data/Editor", "path": "Data/Editor" },
+    { "download": "RevolutionSetup.exe", "from": "Data/English/Art", "path": "Data/English/Art" },
+    { "download": "RevolutionSetup.exe", "from": "Data/English/ENG", "path": "Data/English/ENG" },
+    { "download": "RevolutionSetup.exe", "from": "Data/English/generals.csf", "path": "Data/English/generals.csf" },
+    { "download": "RevolutionSetup.exe", "from": "Data/English/generalsRU.csf", "path": "Data/English/generalsRU.csf" },
+    { "download": "RevolutionSetup.exe", "from": "Data/English/Language.ini", "path": "Data/English/Language.ini" },
+    { "download": "RevolutionSetup.exe", "from": "Window", "path": "Window" },
+    { "download": "RevolutionSetup.exe", "from": "MAPS", "path": "Maps" }
+  ],
+  "options": {
+    "installer": "Smart Install Maker 5.04, read by simtool.py, never run; its generals.exe (by its build paths and date EA's 1.04 game executable, possibly patched) and Uninstall.exe left out",
+    "loose": "its loose files over the game's folder but its cursors and movies (read only loose, as the README says); the Steam folder's loose scripts and water textures, which it replaces, hidden"
+  }
+}

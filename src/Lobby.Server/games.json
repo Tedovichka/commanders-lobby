@@ -1,0 +1,573 @@
+[
+  {
+    "id": "community-patch",
+    "name": "Community Patch",
+    "tag": "Community Patch",
+    "short": "CP",
+    "tagline": "Zero Hour 1.04 with the fixes and balance of TheSuperHackers",
+    "version": "main 6c7f40d6",
+    "byline": "by TheSuperHackers · updated Nov 2026",
+    "description": "Zero Hour 1.04 with the bug fixes and balance changes of the Community Patch. Most rooms here play it, and the ladder counts it.",
+    "status": "builtin",
+    "dataChecksum": "B649B667",
+    "index": "/patch/index.json",
+    "serverMod": "patch",
+    "default": true,
+    "ladder": true,
+    "year": 2026,
+    "authors": [
+      { "name": "TheSuperHackers", "role": "the patch and the engine fixes", "url": "https://github.com/TheSuperHackers" }
+    ],
+    "creditsNote": "Every contributor is in the history of the repository.",
+    "links": [ { "label": "GitHub", "url": "https://github.com/TheSuperHackers" } ],
+    "source": { "label": "TheSuperHackers on GitHub", "url": "https://github.com/TheSuperHackers" },
+    "needs": "Comes with the site: nothing to download.",
+    "colors": { "background": "#1C2A3D", "border": "#2F4A6B", "text": "#B9CDE6", "swatch": "#5B8BC9", "tile": "#2A3A52", "tileText": "#DCE7F7" },
+    "icon": "community-patch.png"
+  },
+  {
+    "id": "zh104",
+    "name": "Zero Hour 1.04",
+    "tag": "Zero Hour 1.04",
+    "short": "1.04",
+    "tagline": "The game as Electronic Arts last patched it",
+    "version": "1.04",
+    "byline": "by Electronic Arts · released 2003",
+    "description": "The original game with its last official patch and nothing of the community changed, for those who play it as it was.",
+    "status": "folder",
+    "dataChecksum": "FEAAE3F3",
+    "index": "",
+    "serverMod": "",
+    "year": 2003,
+    "authors": [
+      { "name": "Electronic Arts", "role": "the game", "url": "https://store.steampowered.com/app/2732960/" }
+    ],
+    "links": [ { "label": "Steam", "url": "https://store.steampowered.com/app/2732960/" } ],
+    "source": { "label": "Zero Hour on Steam", "url": "https://store.steampowered.com/app/2732960/" },
+    "needs": "Plays from your game folder: nothing to download.",
+    "colors": { "background": "#1A2029", "border": "#3A4452", "text": "#C4CCD6", "swatch": "#8A95A3", "tile": "#2A323D", "tileText": "#E9EDF2" },
+    "icon": "zh104.png"
+  },
+  {
+    "id": "contra",
+    "name": "Contra X",
+    "tag": "Contra X",
+    "short": "C",
+    "tagline": "Three new generals, many new units and powers",
+    "version": "X Beta 2 Patch 1",
+    "byline": "by the Contra Mod Team · since 2009, last patch Oct 2025",
+    "description": "A big overhaul of Zero Hour started in 2004: three new generals, many new units, upgrades, general’s powers and buildings, with new sounds, maps and effects.",
+    "status": "download",
+    "size": 1904520931,
+    "dataChecksum": "1C6C4580",
+    "index": "/mods/contra/index.json",
+    "serverMod": "mods/contra",
+    "hide": [ "Data/Scripts" ],
+    "year": 2025,
+    "authors": [
+      { "name": "Andrey “Creator” Pestryakov", "role": "author · code · art · AI · maps", "url": "https://www.moddb.com/mods/contra" },
+      { "name": "Davor “dce” Cesarec", "role": "code · art", "url": "https://www.moddb.com/mods/contra" },
+      { "name": "Antonio “Predator_BG” Panayotov", "role": "code · effects · AI · maps", "url": "https://www.moddb.com/mods/contra" }
+    ],
+    "creditsNote": "Plus the map makers, testers and collaborators of the credits.",
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/contra" }, { "label": "contra.cncguild.net", "url": "http://contra.cncguild.net/" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/contra" },
+    "colors": { "background": "#2E2210", "border": "#8A6224", "text": "#FFD49A", "swatch": "#F0A641", "tile": "#4A3416", "tileText": "#FFD49A" },
+    "icon": "contra.png",
+    "armies": [
+      { "template": 2, "name": "USA Super Weapon General" }, { "template": 3, "name": "USA Laser General" },
+      { "template": 4, "name": "USA Air Force General" }, { "template": 5, "name": "USA Cybernetic General" },
+      { "template": 6, "name": "China Tank General" }, { "template": 7, "name": "China Infantry General" },
+      { "template": 8, "name": "China Nuke General" }, { "template": 9, "name": "China Flame General" },
+      { "template": 10, "name": "GLA Toxin General" }, { "template": 11, "name": "GLA Demolition General" },
+      { "template": 12, "name": "GLA Stealth General" }, { "template": 13, "name": "GLA Assault General" }
+    ],
+    "maps": [ "contra-tournament-desert", "contra-twilight-flame", "contra-golden-oasis", "contra-tournament-lake", "contra-defcon6" ]
+  },
+  {
+    "id": "tdredux",
+    "name": "C&C Tiberian Dawn Redux",
+    "tag": "TD Redux",
+    "short": "TD",
+    "version": "v1.5.5",
+    "byline": "by the C&C Redux Development Team · since 2009, last release Feb 2026",
+    "status": "download",
+    "size": 1046135289,
+    "dataChecksum": "5882FFB5",
+    "index": "/mods/tdredux/index.json",
+    "serverMod": "mods/tdredux",
+    "hide": [ "Data/Scripts" ],
+    "year": 2026,
+    "authors": [
+      { "name": "sgtmyers88", "role": "lead developer · maps · scripts · code · models", "url": "https://www.moddb.com/members/sgtmyers88" },
+      { "name": "PCSpeaker", "role": "assistant lead · code · models · textures", "url": "https://www.moddb.com/members/pcspeaker" },
+      { "name": "Tore29", "role": "assistant lead · testing · the mod's website", "url": "https://www.moddb.com/members/tore29" },
+      { "name": "Nyerguds", "role": "C&C database · code · testing", "url": "https://www.moddb.com/members/nyerguds" },
+      { "name": "Circular0rb", "role": "maps · testing", "url": "https://www.moddb.com/members/circular0rb" }
+    ],
+    "creditsNote": "Plus the modelers, artists and testers of the C&C Redux Development Team.",
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/command-conquer-tiberian-dawn-redux" }, { "label": "C&C Redux Development Team", "url": "https://www.moddb.com/company/cc-redux-dev-team" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/command-conquer-tiberian-dawn-redux" },
+    "colors": { "background": "#1C2414", "border": "#5C7A2A", "text": "#E6D79A", "swatch": "#9BC53D", "tile": "#2C3A1C", "tileText": "#F2E6B0" },
+    "icon": "tdredux.png",
+    "armies": [
+      { "template": 2, "name": "GDI" }, { "template": 3, "name": "Task Force Talon" }, { "template": 4, "name": "Nod" }, { "template": 5, "name": "Black Hand" }
+    ]
+  },
+  {
+    "id": "raredux",
+    "name": "C&C Red Alert Redux",
+    "tag": "RA Redux",
+    "short": "RA",
+    "version": "v1.0.5",
+    "byline": "by the C&C Redux Development Team · early access since Sep 2025, last release Feb 2026",
+    "status": "download",
+    "size": 1180193463,
+    "dataChecksum": "916D9E07",
+    "index": "/mods/raredux/index.json",
+    "serverMod": "mods/raredux",
+    "hide": [ "Data/Scripts" ],
+    "year": 2026,
+    "authors": [
+      { "name": "sgtmyers88", "role": "lead developer · maps · scripts · code · models", "url": "https://www.moddb.com/members/sgtmyers88" },
+      { "name": "PCSpeaker", "role": "assistant lead · code · models · textures", "url": "https://www.moddb.com/members/pcspeaker" },
+      { "name": "Tore29", "role": "assistant lead · testing · the mod's website", "url": "https://www.moddb.com/members/tore29" },
+      { "name": "Nyerguds", "role": "C&C database · code · testing", "url": "https://www.moddb.com/members/nyerguds" },
+      { "name": "Circular0rb", "role": "maps · testing", "url": "https://www.moddb.com/members/circular0rb" }
+    ],
+    "creditsNote": "Plus the modelers, artists and testers of the C&C Redux Development Team.",
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/command-conquer-red-alert-redux" }, { "label": "C&C Redux Development Team", "url": "https://www.moddb.com/company/cc-redux-dev-team" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/command-conquer-red-alert-redux" },
+    "colors": { "background": "#2A1414", "border": "#8A2A24", "text": "#F2C9C2", "swatch": "#D6453A", "tile": "#401C1A", "tileText": "#FFDCD6" },
+    "icon": "raredux.png",
+    "armies": [
+      { "template": 2, "name": "Allied Nations" }, { "template": 3, "name": "Soviet Union" }
+    ]
+  },
+  {
+    "id": "blastout",
+    "name": "CnC Blast Out",
+    "tag": "Blast Out",
+    "short": "BO",
+    "version": "0.5 Beta",
+    "byline": "by Rotor Games · version 0.5, February 2022",
+    "status": "download",
+    "size": 460091702,
+    "dataChecksum": "4AA06BFB",
+    "index": "/mods/blastout/index.json",
+    "serverMod": "mods/blastout",
+    "hide": [ "Data/Scripts" ],
+    "year": 2022,
+    "authors": [
+      { "name": "Rotor Games", "role": "the mod", "url": "https://www.moddb.com/company/rotor-games" }
+    ],
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/cnc-blast-out" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/cnc-blast-out" },
+    "colors": { "background": "#1C0A0A", "border": "#8A1E1E", "text": "#FFB3B3", "swatch": "#E0302A", "tile": "#3A1212", "tileText": "#FFB3B3" },
+    "icon": "blastout.png",
+    "armies": [
+      { "template": 2, "name": "USA" }, { "template": 3, "name": "China" },
+      { "template": 4, "name": "GLA" }, { "template": 5, "name": "USA Super Weapon General" },
+      { "template": 6, "name": "USA Laser General" }, { "template": 7, "name": "USA Air Force General" },
+      { "template": 8, "name": "China Tank General" }, { "template": 9, "name": "China Infantry General" },
+      { "template": 10, "name": "China Nuke General" }, { "template": 11, "name": "GLA Toxin General" },
+      { "template": 12, "name": "GLA Demolition General" }, { "template": 13, "name": "GLA Stealth General" },
+      { "template": 14, "name": "Boss General" }
+    ],
+    "maps": [ "blastout-tournament-desert", "blastout-twilight-flame", "blastout-golden-oasis", "blastout-tournament-lake", "blastout-defcon6" ]
+  },
+  {
+    "id": "continue",
+    "name": "Continue",
+    "tag": "Continue",
+    "short": "CT",
+    "version": "3.52",
+    "byline": "by the Generals Continue Production team · version 3.52, March 2024",
+    "status": "download",
+    "size": 1046328560,
+    "dataChecksum": "19DCEA00",
+    "index": "/mods/continue/index.json",
+    "serverMod": "mods/continue",
+    "hide": [ "Data/Scripts" ],
+    "year": 2024,
+    "authors": [
+      { "name": "Generals Continue Production team", "role": "the mod", "url": "https://www.moddb.com/company/na42101" }
+    ],
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/generalszero-hour-continue" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/generalszero-hour-continue" },
+    "colors": { "background": "#0E2028", "border": "#2A7A8A", "text": "#BFF2FF", "swatch": "#3FC7E0", "tile": "#143440", "tileText": "#BFF2FF" },
+    "icon": "continue.png",
+    "armies": [
+      { "template": 2, "name": "USA Commander In Chief" }, { "template": 3, "name": "China Commander In Chief" },
+      { "template": 4, "name": "GLA Commander In Chief" }, { "template": 5, "name": "Russia Commander In Chief" },
+      { "template": 6, "name": "USA Super Weapon General" }, { "template": 7, "name": "USA Laser General" },
+      { "template": 8, "name": "USA Air Force General" }, { "template": 9, "name": "China Tank General" },
+      { "template": 10, "name": "China Infantry General" }, { "template": 11, "name": "China Nuke General" },
+      { "template": 12, "name": "GLA Toxin General" }, { "template": 13, "name": "GLA Demolition General" },
+      { "template": 14, "name": "GLA Stealth General" }, { "template": 15, "name": "Russia Land Force General" },
+      { "template": 16, "name": "Russia Rocket General" }
+    ],
+    "maps": [ "continue-tournament-desert", "continue-golden-oasis", "continue-defcon6", "continue-tournamentnaval" ]
+  },
+  {
+    "id": "lofs",
+    "name": "Light of Five Stars",
+    "tag": "Five Stars",
+    "short": "5S",
+    "version": "1.03",
+    "byline": "by the Light of Five Stars Developing Group · version 1.03, 2008 · English text of 2026",
+    "status": "download",
+    "size": 346309322,
+    "dataChecksum": "F35F38DB",
+    "index": "/mods/lofs/index.json",
+    "serverMod": "mods/lofs",
+    "hide": [ "Data/Scripts" ],
+    "year": 2008,
+    "authors": [
+      { "name": "Light of Five Stars Developing Group", "role": "the mod", "url": "https://www.moddb.com/company/light-of-five-star-developing-group" },
+      { "name": "DenGresh", "role": "English text", "url": "https://www.moddb.com/members/dengresh" }
+    ],
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/light-of-five-star" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/light-of-five-star" },
+    "colors": { "background": "#2A0A08", "border": "#A02018", "text": "#FFD8C8", "swatch": "#E8402A", "tile": "#4A1410", "tileText": "#FFD8C8" },
+    "icon": "lofs.png",
+    "armies": [
+      { "template": 2, "name": "USA" }, { "template": 3, "name": "China" },
+      { "template": 4, "name": "GLA" }, { "template": 5, "name": "USA Super Weapon General" },
+      { "template": 6, "name": "USA Laser General" }, { "template": 7, "name": "USA Air Force General" },
+      { "template": 8, "name": "China Tank General" }, { "template": 9, "name": "China Infantry General" },
+      { "template": 10, "name": "China Nuke General" }, { "template": 11, "name": "GLA Toxin General" },
+      { "template": 12, "name": "GLA Demolition General" }, { "template": 13, "name": "GLA Stealth General" },
+      { "template": 14, "name": "China Commander In Chief" }, { "template": 15, "name": "USA Commander In Chief" },
+      { "template": 16, "name": "GLA Commander In Chief" }
+    ]
+  },
+  {
+    "id": "eod",
+    "name": "The End of Days",
+    "tag": "End of Days",
+    "short": "EoD",
+    "version": "0.98.6 Patch 11",
+    "byline": "by The End of Days group · since 2015, Patch 11 Nov 2025",
+    "status": "download",
+    "size": 1102496787,
+    "dataChecksum": "D5E2E736",
+    "index": "/mods/eod/index.json",
+    "serverMod": "mods/eod",
+    "hide": [ "Data/Scripts" ],
+    "year": 2025,
+    "authors": [
+      { "name": "The End of Days group", "role": "the mod", "url": "https://www.moddb.com/mods/the-end-of-days" }
+    ],
+    "links": [
+      { "label": "ModDB", "url": "https://www.moddb.com/mods/the-end-of-days" },
+      { "label": "Discord", "url": "https://discord.gg/aCtu7UG" }
+    ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/the-end-of-days" },
+    "colors": { "background": "#16130F", "border": "#5A4632", "text": "#E8DCCB", "swatch": "#C8742E", "tile": "#2A231B", "tileText": "#F2E6D6" },
+    "icon": "eod.png",
+    "armies": [
+      { "template": 2, "name": "USA" },
+      { "template": 3, "name": "China" },
+      { "template": 4, "name": "GLA" },
+      { "template": 5, "name": "Russia" }
+    ],
+    "maps": [ "eod-tournament-desert", "eod-twilight-flame", "eod-barren-badlands", "eod-homeland-rocks" ]
+  },
+  {
+    "id": "cwc",
+    "name": "Cold War Crisis",
+    "tag": "Cold War Crisis",
+    "short": "CWC",
+    "version": "v1.5 Final (v469)",
+    "byline": "by the Cold War Crisis Mod-Team · since 2008, repacked Aug 2023",
+    "status": "download",
+    "size": 744925193,
+    "dataChecksum": "FA451A3C",
+    "index": "/mods/cwc/index.json",
+    "serverMod": "mods/cwc",
+    "hide": [ "Data/Scripts" ],
+    "year": 2023,
+    "authors": [
+      { "name": "Cold War Crisis Mod-Team", "role": "the mod", "url": "https://www.moddb.com/company/cold-war-crisis-mod-team" }
+    ],
+    "links": [
+      { "label": "ModDB", "url": "https://www.moddb.com/mods/cold-war-crisis" }
+    ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/cold-war-crisis" },
+    "colors": { "background": "#1E0F0D", "border": "#6B2A22", "text": "#F0D6CF", "swatch": "#B5452F", "tile": "#331814", "tileText": "#F6E2DC" },
+    "icon": "cwc.png",
+    "armies": [
+      { "template": 28, "name": "Union Of Soviet Socialist Republics" },
+      { "template": 29, "name": "United States Of America" }
+    ],
+    "maps": [ "cwc-mp-city-day", "cwc-cq-forest-day", "cwc-cq-snow-day", "cwc-cq-village-day" ]
+  },
+  {
+    "id": "tpotw",
+    "name": "The Power of the West",
+    "tag": "Power of the West",
+    "short": "PW",
+    "version": "1.7.5 Alpha",
+    "byline": "by NewStar Studio · version 1.7.5, May 2023",
+    "status": "download",
+    "size": 1196934486,
+    "dataChecksum": "0BB55BD0",
+    "index": "/mods/tpotw/index.json",
+    "serverMod": "mods/tpotw",
+    "hide": [ "Data/Scripts" ],
+    "year": 2023,
+    "authors": [
+      { "name": "NewStar Studio", "role": "the mod", "url": "https://www.moddb.com/company/newstar-studio" }
+    ],
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/the-power-of-the-west" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/the-power-of-the-west" },
+    "colors": { "background": "#13202E", "border": "#4A6A8A", "text": "#D8E6F2", "swatch": "#5A9AD6", "tile": "#1E3044", "tileText": "#D8E6F2" },
+    "icon": "tpotw.png",
+    "armies": [
+      { "template": 2, "name": "USA" }, { "template": 3, "name": "China" },
+      { "template": 4, "name": "GLA" }, { "template": 5, "name": "USA Super Weapon General" },
+      { "template": 6, "name": "USA Air Force General" }, { "template": 7, "name": "China Tank General" },
+      { "template": 8, "name": "China Nuke General" }, { "template": 9, "name": "GLA Demolition General" },
+      { "template": 10, "name": "GLA Toxin General" }
+    ]
+  },
+  {
+    "id": "revolution",
+    "name": "Generals 2: Revolution Project",
+    "tag": "Revolution",
+    "short": "G2",
+    "version": "3.0",
+    "byline": "by Virtual Svit · since 2012, version 3.0 May 2023",
+    "status": "download",
+    "size": 4031713399,
+    "dataChecksum": "90575019",
+    "index": "/mods/revolution/index.json",
+    "serverMod": "mods/revolution",
+    "hide": [ "Data/Scripts", "Data/WaterPlane" ],
+    "year": 2023,
+    "authors": [
+      { "name": "TipaIvan", "role": "author", "url": "https://www.moddb.com/members/tipaivan" },
+      { "name": "Virtual Svit", "role": "the team", "url": "https://www.moddb.com/company/lord-games" }
+    ],
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/cc-generals-revolution" }, { "label": "rev-project.ucoz.net", "url": "https://rev-project.ucoz.net/" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/cc-generals-revolution" },
+    "colors": { "background": "#1E1A16", "border": "#7A5A2E", "text": "#F0C890", "swatch": "#D9963A", "tile": "#2E261C", "tileText": "#F5D6A8" },
+    "icon": "revolution.png",
+    "armies": [
+      { "template": 2, "name": "America: Alliance" }, { "template": 3, "name": "America: USA" },
+      { "template": 4, "name": "EU: Germany" }, { "template": 5, "name": "EU: France" },
+      { "template": 6, "name": "Eastern Alliance Ukraine" }, { "template": 7, "name": "Eurasian Union Russia" },
+      { "template": 8, "name": "GLA: Rogue" }, { "template": 9, "name": "GLA: Pirate" },
+      { "template": 11, "name": "China Rogue General" }
+    ]
+  },
+  {
+    "id": "shockwave-chaos",
+    "name": "C&C: Shockwave Chaos",
+    "tag": "Shockwave Chaos",
+    "short": "SC",
+    "version": "Update 49",
+    "byline": "by NLS - No Life Studios, over SWR Productions' ShockWave 1.201 · since 2017, Update 49 Aug 2026",
+    "status": "download",
+    "size": 863695577,
+    "dataChecksum": "345C3FFD",
+    "index": "/mods/shockwave-chaos/index.json",
+    "serverMod": "mods/shockwave-chaos",
+    "hide": [ "Data/Scripts" ],
+    "year": 2026,
+    "authors": [
+      { "name": "Splinterus", "role": "author of Chaos", "url": "https://www.moddb.com/members/splinterus" },
+      { "name": "NLS - No Life Studios", "role": "Chaos", "url": "https://www.moddb.com/company/no-life-studios" },
+      { "name": "SWR Productions", "role": "ShockWave, the mod Chaos is built on", "url": "https://www.moddb.com/company/swr-productions" }
+    ],
+    "creditsNote": "The models, voices and the rest of ShockWave are SWR Productions' (or EA's), as the Chaos page says.",
+    "links": [ { "label": "ModDB", "url": "https://www.moddb.com/mods/cc-shockwave-chaos" }, { "label": "ShockWave on ModDB", "url": "https://www.moddb.com/mods/cc-shockwave" }, { "label": "shockwave.swr-productions.com", "url": "http://shockwave.swr-productions.com/" } ],
+    "source": { "label": "Full description on ModDB", "url": "https://www.moddb.com/mods/cc-shockwave-chaos" },
+    "colors": { "background": "#24142A", "border": "#7A2E8A", "text": "#F2B8F5", "swatch": "#E040FB", "tile": "#36203D", "tileText": "#F8D2FA" },
+    "icon": "shockwave-chaos.png",
+    "armies": [
+      { "template": 2, "name": "USA Humvee General" }, { "template": 3, "name": "Chyna" }, { "template": 4, "name": "GLA GLA General" },
+      { "template": 5, "name": "USA Super Train General" }, { "template": 6, "name": "USA Rave General" },
+      { "template": 7, "name": "USA Unfair Plane General" }, { "template": 8, "name": "USA Rocket General" },
+      { "template": 9, "name": "China Matryoshka-Tank General" }, { "template": 10, "name": "China Man-Spam General" },
+      { "template": 11, "name": "China Radiation General" }, { "template": 12, "name": "China Scumbag Artillery General" },
+      { "template": 13, "name": "Dr. Thrax" }, { "template": 14, "name": "GLA Explosion General" },
+      { "template": 15, "name": "GLA Sneaki General" }, { "template": 16, "name": "GLA Bandana General" }
+    ]
+  },
+  {
+    "id": "ww2",
+    "name": "C&C World War II",
+    "tag": "World War II",
+    "short": "WW2",
+    "version": "v0.28",
+    "byline": "by WhenTheyCry · since 2013, last release Jan 2023",
+    "status": "download",
+    "size": 2312144188,
+    "dataChecksum": "434B1EB9",
+    "index": "/mods/ww2/index.json",
+    "serverMod": "mods/ww2",
+    "hide": [
+      "Data/Scripts",
+      "AudioChineseZH.big",
+      "AudioEnglishZH.big",
+      "AudioFrenchZH.big",
+      "AudioGermanZH.big",
+      "AudioItalianZH.big",
+      "AudioKoreanZH.big",
+      "AudioPolishZH.big",
+      "AudioSpanishZH.big",
+      "AudioZH.big",
+      "BrazilianZH.big",
+      "ChineseZH.big",
+      "EnglishZH.big",
+      "FrenchZH.big",
+      "GermanZH.big",
+      "INIZH.big",
+      "ItalianZH.big",
+      "KoreanZH.big",
+      "MapsZH.big",
+      "Music.big",
+      "PatchZH.big",
+      "PolishZH.big",
+      "SpanishZH.big",
+      "SpeechBrazilianZH.big",
+      "SpeechChineseZH.big",
+      "SpeechEnglishZH.big",
+      "SpeechFrenchZH.big",
+      "SpeechGermanZH.big",
+      "SpeechItalianZH.big",
+      "SpeechKoreanZH.big",
+      "SpeechPolishZH.big",
+      "SpeechSpanishZH.big",
+      "SpeechZH.big",
+      "TerrainZH.big",
+      "TexturesZH.big",
+      "W3DChineseZH.big",
+      "W3DEnglishZH.big",
+      "W3DFrenchZH.big",
+      "W3DGerman2ZH.big",
+      "W3DGermanZH.big",
+      "W3DItalianZH.big",
+      "W3DKoreanZH.big",
+      "W3DPolishZH.big",
+      "W3DSpanishZH.big",
+      "W3DZH.big",
+      "WindowZH.big"
+    ],
+    "year": 2023,
+    "authors": [
+      {
+        "name": "WhenTheyCry",
+        "role": "creator of the mod",
+        "url": "https://www.moddb.com/members/whentheycry"
+      }
+    ],
+    "creditsNote": "Plus the team of C&C World War II.",
+    "links": [
+      {
+        "label": "ModDB",
+        "url": "https://www.moddb.com/mods/ww2"
+      },
+      {
+        "label": "VK",
+        "url": "https://vk.com/cncww2"
+      }
+    ],
+    "source": {
+      "label": "Full description on ModDB",
+      "url": "https://www.moddb.com/mods/ww2"
+    },
+    "colors": {
+      "background": "#24221A",
+      "border": "#7A6A3A",
+      "text": "#EDE3C4",
+      "swatch": "#C2A85C",
+      "tile": "#36321F",
+      "tileText": "#F2E9CC"
+    },
+    "icon": "ww2.png",
+    "armies": [
+      {
+        "template": 2,
+        "name": "Allies"
+      },
+      {
+        "template": 3,
+        "name": "USSR"
+      },
+      {
+        "template": 4,
+        "name": "Germany"
+      },
+      {
+        "template": 5,
+        "name": "Japan"
+      }
+    ],
+    "maps": [
+      "ww2-berlin",
+      "ww2-prohorovka",
+      "ww2-giza",
+      "ww2-zh-tournament-graveyard"
+    ]
+  },
+  {
+    "id": "kw2",
+    "name": "Korean War 2",
+    "tag": "Korean War 2",
+    "short": "KW2",
+    "version": "V021",
+    "byline": "by red2cracker · since 2012, last release May 2026",
+    "status": "download",
+    "size": 1250410806,
+    "dataChecksum": "DC96676C",
+    "index": "/mods/kw2/index.json",
+    "serverMod": "mods/kw2",
+    "hide": [
+      "Data/Scripts"
+    ],
+    "year": 2026,
+    "authors": [
+      {
+        "name": "red2cracker",
+        "role": "creator of the mod",
+        "url": "https://www.moddb.com/members/red2cracker"
+      }
+    ],
+    "links": [
+      {
+        "label": "ModDB",
+        "url": "https://www.moddb.com/mods/korean-war-2"
+      }
+    ],
+    "source": {
+      "label": "Full description on ModDB",
+      "url": "https://www.moddb.com/mods/korean-war-2"
+    },
+    "colors": {
+      "background": "#141C2A",
+      "border": "#2E4A7A",
+      "text": "#D6E2F2",
+      "swatch": "#C8323A",
+      "tile": "#1C2840",
+      "tileText": "#E6EEF8"
+    },
+    "icon": "kw2.png",
+    "armies": [
+      {
+        "template": 2,
+        "name": "South Korea"
+      },
+      {
+        "template": 3,
+        "name": "North Korea"
+      },
+      {
+        "template": 4,
+        "name": "Japan"
+      }
+    ]
+  }
+]

@@ -1,0 +1,31 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Lobby.Client.Services"
+        xmlns:vm="using:Lobby.Client.ViewModels"
+        x:Class="Lobby.Client.Views.CrashWindow"
+        x:DataType="vm:CrashViewModel"
+        Title="{l:Tr Window.Title}"
+        Width="900" Height="620" CanResize="False"
+        Background="{StaticResource GroundBrush}"
+        WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="56,44" RowSpacing="28">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" FontSize="15" Text="{l:Tr Common.ProjectName}" />
+      <TextBlock Classes="h1" FontSize="44" Text="{l:Tr Report.Crashed}" />
+      <TextBlock Classes="muted" FontSize="17" TextWrapping="Wrap" Text="{l:Tr Report.CrashedText}" />
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Spacing="10">
+      <TextBlock Text="{l:Tr Report.Question}" />
+      <TextBox Text="{Binding Report.Note}" MaxLength="{Binding Report.MaxNoteLength}" AcceptsReturn="True" TextWrapping="Wrap"
+               Height="150" VerticalContentAlignment="Top" />
+      <TextBlock Classes="muted" FontSize="15" TextWrapping="Wrap" Text="{Binding Report.Status}" IsVisible="{Binding Report.HasStatus}" />
+    </StackPanel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+      <Button Classes="primary" Content="{l:Tr Report.Send}" Command="{Binding Report.SendCommand}" />
+      <Button Grid.Column="2" Classes="secondary" Width="200" Height="50" Content="{l:Tr Report.StartAgain}" Command="{Binding RestartCommand}" />
+      <Button Grid.Column="3" Classes="secondary" Width="200" Height="50" Content="{l:Tr Runner.Quit}" Command="{Binding QuitCommand}" />
+    </Grid>
+  </Grid>
+</Window>

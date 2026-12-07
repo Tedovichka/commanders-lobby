@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:v="using:Lobby.Client.Views"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.MatchMenuView"
+             x:DataType="vm:MatchMenuViewModel">
+  <Grid RowDefinitions="Auto,*">
+    <!-- A player asks for a pause: the strip on top, to agree from it -->
+    <Border Background="#F2C94C" Padding="96,12" IsVisible="{Binding ShowRequest}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+        <TextBlock FontSize="19" FontWeight="SemiBold" Foreground="#17110A" VerticalAlignment="Center" Text="{Binding RequestText}" />
+        <Button Grid.Column="1" Classes="secondary" Width="180" Height="44" Content="{l:Tr MatchMenu.Agree}" Command="{Binding AgreeCommand}" IsVisible="{Binding CanAgree}" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,560" RowDefinitions="Auto,*" Margin="96,56" ColumnSpacing="48" RowSpacing="40">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="label" FontSize="16" Text="{l:Tr MatchMenu.Title}" />
+        <TextBlock Classes="h1" FontSize="56" Text="{Binding MapName}" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="1" Width="460" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="14" IsVisible="{Binding ShowButtons}">
+        <Button Classes="primary" HorizontalAlignment="Stretch" Height="60" Content="{l:Tr MatchMenu.Continue}" Command="{Binding ContinueCommand}" />
+        <Button Classes="secondary" HorizontalAlignment="Stretch" Height="54" Content="{l:Tr Nav.Settings}" Command="{Binding SettingsCommand}" />
+        <Button Classes="secondary" HorizontalAlignment="Stretch" Height="54" Content="{l:Tr Col.Players}" Command="{Binding PlayersCommand}" />
+        <Button Classes="secondary" HorizontalAlignment="Stretch" Height="54" Content="{l:Tr MatchMenu.RequestPause}" Command="{Binding PauseCommand}" IsVisible="{Binding ShowPause}" />
+        <Button Classes="danger" HorizontalAlignment="Stretch" Height="54" Content="{Binding LeaveText}" Command="{Binding LeaveCommand}" Margin="0,22,0,0" />
+        <TextBlock Classes="faint" Text="{l:Tr Hint.EscReturn}" Margin="0,8,0,0" />
+      </StackPanel>
+
+      <Border Grid.Row="1" Classes="card" Padding="32" MaxWidth="620" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding IsConfirming}">
+        <StackPanel Spacing="24">
+          <TextBlock FontSize="22" FontWeight="SemiBold" Text="{Binding ConfirmQuestion}" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+            <Button Classes="danger" HorizontalAlignment="Stretch" Height="56" Content="{Binding LeaveText}" Command="{Binding ConfirmCommand}" />
+            <Button Grid.Column="1" Classes="secondary" HorizontalAlignment="Stretch" Height="56" Content="{l:Tr Common.Cancel}" Command="{Binding CancelCommand}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <v:MatchChatPanel Grid.Column="1" Grid.RowSpan="2" DataContext="{Binding Chat}" />
+    </Grid>
+  </Grid>
+</UserControl>

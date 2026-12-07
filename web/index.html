@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The page does not zoom: on a phone or a tablet the fingers are the game's (Safari's own pinch is stopped in main.tsx). -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0D1015">
+<!-- From the home screen the lobby opens as an app, without the bars of the browser (manifest.webmanifest). -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Commanders">
+<title>Commanders Online</title>
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<!-- The app for Android: its shell's bridge, window.commandersNative, before any script of the page, as the desktop apps
+     inject theirs. The app's WebView gives its text; elsewhere this does nothing (docs/android/PLAN.md of the engine). -->
+<script>if (window.CommandersAndroid) (0, eval)(window.CommandersAndroid.bridgeScript());</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

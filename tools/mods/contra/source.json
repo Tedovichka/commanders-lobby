@@ -1,0 +1,56 @@
+{
+  "id": "contra",
+  "version": "x-beta2-p1-20261104",
+  "title": "Contra X",
+  "release": "X Beta 2 Patch 1",
+  "dataChecksum": "1C6C4580",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts"
+  ],
+  "permission": "Shared with the permission of the Contra Mod Team.",
+  "downloads": [
+    {
+      "file": "ContraXBeta2.zip",
+      "bytes": 1944373192,
+      "md5": "8750dd02d36547b7d3bf6fd233c02675",
+      "page": "https://www.moddb.com/mods/contra/downloads/contra-x-beta-2-archive"
+    },
+    {
+      "file": "ContraXBeta2Patch1.zip",
+      "bytes": 328356149,
+      "md5": "d013988243cb9945f1adeae335921c24",
+      "page": "https://www.moddb.com/mods/contra/downloads/contra-x-beta-2-patch-1"
+    }
+  ],
+  "archives": [
+    "!ContraXBeta2_Window.ctr",
+    "!ContraXBeta2_W3D.ctr",
+    "!ContraXBeta2_UnitVoicesNative.ctr",
+    "!ContraXBeta2_Textures.ctr",
+    "!ContraXBeta2_Terrain.ctr",
+    "!ContraXBeta2_Maps.ctr",
+    "!ContraXBeta2_INI.ctr",
+    "!ContraXBeta2_HotkeysOriginal_English.ctr",
+    "!ContraXBeta2_GameData.ctr",
+    "!ContraXBeta2_Audio.ctr",
+    "!ContraXBeta2_AI.ctr",
+    "!!ContraXBeta2_Patch1.ctr"
+  ],
+  "options": {
+    "language": "English (HotkeysOriginal_English holds Data\\Generals.str)",
+    "hotkeys": "Legacy (HotkeysOriginal), as 009",
+    "voices": "native (UnitVoicesNative), as 009",
+    "music": "the game's own (MusicTheScore and MusicEnhanced left out), as 009",
+    "controlBar": "Contra's own (ControlBarStandard and ControlBarPro left out)",
+    "cameos": "standard (CameosHD left out)",
+    "fog": "on",
+    "waterEffects": "on",
+    "extraBuildingProps": "on",
+    "generalPictures": "original",
+    "left out": "Contra_Launcher.exe, WorldBuilder_Ctr.exe, generals.ctr (its patched exe), the ENB files (d3d8.enb, d3d8x.enb, config.enb), GenArial.ttf, the icons"
+  }
+}

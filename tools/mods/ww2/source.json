@@ -1,0 +1,101 @@
+{
+  "id": "ww2",
+  "version": "v028-20261104r2",
+  "title": "C&C World War II",
+  "release": "v0.28 (January 2023)",
+  "dataChecksum": "434B1EB9",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts",
+    "AudioChineseZH.big",
+    "AudioEnglishZH.big",
+    "AudioFrenchZH.big",
+    "AudioGermanZH.big",
+    "AudioItalianZH.big",
+    "AudioKoreanZH.big",
+    "AudioPolishZH.big",
+    "AudioSpanishZH.big",
+    "AudioZH.big",
+    "BrazilianZH.big",
+    "ChineseZH.big",
+    "EnglishZH.big",
+    "FrenchZH.big",
+    "GermanZH.big",
+    "INIZH.big",
+    "ItalianZH.big",
+    "KoreanZH.big",
+    "MapsZH.big",
+    "Music.big",
+    "PatchZH.big",
+    "PolishZH.big",
+    "SpanishZH.big",
+    "SpeechBrazilianZH.big",
+    "SpeechChineseZH.big",
+    "SpeechEnglishZH.big",
+    "SpeechFrenchZH.big",
+    "SpeechGermanZH.big",
+    "SpeechItalianZH.big",
+    "SpeechKoreanZH.big",
+    "SpeechPolishZH.big",
+    "SpeechSpanishZH.big",
+    "SpeechZH.big",
+    "TerrainZH.big",
+    "TexturesZH.big",
+    "W3DChineseZH.big",
+    "W3DEnglishZH.big",
+    "W3DFrenchZH.big",
+    "W3DGerman2ZH.big",
+    "W3DGermanZH.big",
+    "W3DItalianZH.big",
+    "W3DKoreanZH.big",
+    "W3DPolishZH.big",
+    "W3DSpanishZH.big",
+    "W3DZH.big",
+    "WindowZH.big"
+  ],
+  "downloads": [
+    {
+      "file": "SetupCnCWWII.1.exe",
+      "bytes": 1906791998,
+      "md5": "fc689045bc50511045c5b7695c63f5a8",
+      "page": "https://www.moddb.com/mods/ww2/downloads/cc-world-war-ii-v028-with-genlauncher",
+      "installer": "sim",
+      "folder": "GLM/World War 2/0.28"
+    }
+  ],
+  "archives": [
+    "!WWIIWindow.gib",
+    "!WWIIWaterPlane.gib",
+    "!WWIIW3D.gib",
+    "!WWIITracks.gib",
+    "!WWIITexturesPart4.gib",
+    "!WWIITexturesPart3.gib",
+    "!WWIITexturesPart2.gib",
+    "!WWIITexturesPart1.gib",
+    "!WWIITerrain.gib",
+    "!WWIIMovies.gib",
+    "!WWIIMaps.gib",
+    "!WWIIIni.gib",
+    "!WWIIEnglish.gib",
+    "!WWIIAudio.gib",
+    "!W3D.gib"
+  ],
+  "loose": [
+    {
+      "download": "SetupCnCWWII.1.exe",
+      "from": "GLM/World War 2/0.28/Data/English/generals.csf",
+      "path": "Data/English/generals.csf"
+    }
+  ],
+  "readme": null,
+  "checkMap": "maps/berlin",
+  "options": {
+    "language": "English (its loose Data/English/generals.csf)",
+    "installer": "a Smart Install Maker 5 setup, read by simtool.py, never run; the mod is its GenLauncher folder GLM/World War 2/0.28",
+    "replaces": "the 45 archives of Zero Hour that the mod blanks with an empty .gib of the same name (GenLauncher) are hidden: the engine loads the mod's with the game's, before GameData.ini",
+    "left out": "the setup's own copy of Zero Hour and its executables (generals.exe, game.dat, GenLauncher, GenTool, d3d8.dll, WorldBuilder), the empty .gib archives, the cursors, the fonts, the French and Russian patches"
+  }
+}

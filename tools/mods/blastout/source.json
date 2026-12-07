@@ -1,0 +1,16 @@
+{
+  "id": "blastout",
+  "version": "0.5-20261104r1",
+  "title": "CnC Blast Out",
+  "release": "0.5 Beta (February 2022)",
+  "dataChecksum": "4AA06BFB",
+  "base": { "game": "zh104", "communityPatch": false },
+  "hide": [ "Data/Scripts" ],
+  "downloads": [
+    { "file": "Blast_Out_0.5.zip", "bytes": 265437318, "md5": "2ed6b1f19f97449c13142a687617c5fc", "page": "https://www.moddb.com/mods/cnc-blast-out/downloads/blast-out-version-05" }
+  ],
+  "archives": [
+    "0BlastOut.big"
+  ],
+  "options": {}
+}

@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:v="using:Lobby.Client.Views"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.MatchWaitingView"
+             x:DataType="vm:MatchWaitingViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,480" Margin="96,56" ColumnSpacing="40" RowSpacing="32">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" FontSize="16" Text="{Binding TitleText}" />
+      <TextBlock Classes="h1" FontSize="56" Text="{l:Tr Waiting.Headline}" />
+      <TextBlock Classes="muted" FontSize="17" TextWrapping="Wrap" HorizontalAlignment="Left" Text="{Binding Note}" />
+    </StackPanel>
+
+    <!-- A row for each player the match waits for: his time, and the two votes -->
+    <Border Grid.Row="1" Classes="card" Padding="0" VerticalAlignment="Top" IsVisible="{Binding HasRows}">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:WaitingRow">
+              <Border BorderBrush="{StaticResource SoftLineBrush}" BorderThickness="0,0,0,1" MinHeight="72" Padding="0,0,20,0">
+                <Grid ColumnDefinitions="6,*,120,412" ColumnSpacing="16">
+                  <Border Background="{Binding Color}" />
+                  <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="bad" FontSize="14" Text="{l:Tr Waiting.Lost}" />
+                    <TextBlock Classes="faint" FontSize="13" Text="{Binding WaitedText}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" FontSize="22" FontWeight="SemiBold" Text="{Binding TimeText}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                  <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding CanVote}">
+                    <Button Classes="secondary" Width="210" Height="48" Content="{Binding WaitText}" Command="{Binding WaitCommand}" IsVisible="{Binding WaitOffered}" />
+                    <Button Classes="secondary" Width="190" Height="48" Content="{Binding KickText}" Command="{Binding KickCommand}" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <!-- The match is frozen: no way back to it, but the settings and the surrender -->
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowButtons}">
+      <Button Classes="danger" Width="240" Height="60" Content="{Binding LeaveText}" Command="{Binding LeaveCommand}" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14">
+        <Button Classes="primary" Width="260" Height="60" Content="{Binding ResumeText}" Command="{Binding ResumeCommand}" IsVisible="{Binding ShowResume}" />
+        <Button Classes="secondary" Width="240" Height="60" Content="{l:Tr Nav.Settings}" Command="{Binding SettingsCommand}" />
+      </StackPanel>
+    </Grid>
+    <Border Grid.Row="2" Classes="card" Padding="32" Width="620" HorizontalAlignment="Left" IsVisible="{Binding IsConfirming}">
+      <StackPanel Spacing="24">
+        <TextBlock FontSize="22" FontWeight="SemiBold" Text="{Binding ConfirmQuestion}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+          <Button Classes="danger" HorizontalAlignment="Stretch" Height="56" Content="{Binding LeaveText}" Command="{Binding ConfirmCommand}" />
+          <Button Grid.Column="1" Classes="secondary" HorizontalAlignment="Stretch" Height="56" Content="{l:Tr Common.Cancel}" Command="{Binding CancelCommand}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <v:MatchChatPanel Grid.Column="1" Grid.RowSpan="3" DataContext="{Binding Chat}" />
+  </Grid>
+</UserControl>

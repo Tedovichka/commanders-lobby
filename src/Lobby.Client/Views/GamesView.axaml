@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             xmlns:views="using:Lobby.Client.Views"
+             xmlns:contracts="using:Lobby.Contracts"
+             x:Class="Lobby.Client.Views.GamesView"
+             x:DataType="vm:GamesViewModel">
+  <Grid ColumnDefinitions="*,440" Margin="28" ColumnSpacing="24">
+
+    <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="16">
+      <!-- Toolbar -->
+      <Grid ColumnDefinitions="340,Auto,*,Auto" ColumnSpacing="14">
+        <TextBox Text="{Binding Search}" PlaceholderText="{l:Tr Games.Search}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+          <CheckBox Content="{l:Tr Games.HideFull}" IsChecked="{Binding HideFull}" />
+          <CheckBox Content="{l:Tr Games.HidePlaying}" IsChecked="{Binding HidePlaying}" />
+        </StackPanel>
+        <Button Grid.Column="3" Classes="primary" Height="48" Content="{l:Tr Games.Create}" Command="{Binding ToggleCreateCommand}" />
+      </Grid>
+
+      <!-- Rooms -->
+      <Border Grid.Row="1" Classes="card" Padding="0">
+        <Grid RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="28,*,150,220,90,120" Margin="20,14" ColumnSpacing="12">
+            <TextBlock Grid.Column="1" Classes="faint" Text="{l:Tr Col.Name}" />
+            <TextBlock Grid.Column="2" Classes="faint" Text="{l:Tr Col.Host}" />
+            <Button Grid.Column="3" Classes="link" Padding="0" Command="{Binding SortByCommand}" CommandParameter="map">
+              <TextBlock Classes="faint" Text="{Binding MapHeader}" />
+            </Button>
+            <Button Grid.Column="4" Classes="link" Padding="0" Command="{Binding SortByCommand}" CommandParameter="players">
+              <TextBlock Classes="faint" Text="{Binding PlayersHeader}" />
+            </Button>
+          </Grid>
+          <Rectangle Height="1" Fill="{StaticResource LineBrush}" VerticalAlignment="Bottom" />
+          <!-- The open rooms, and under them the matches that run -->
+          <ScrollViewer Grid.Row="1">
+          <StackPanel>
+          <ListBox ItemsSource="{Binding Rooms}" SelectedItem="{Binding Selected}" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RoomItem">
+                <Border BorderBrush="{StaticResource SoftLineBrush}" BorderThickness="0,0,0,1" Padding="20,15">
+                  <Grid ColumnDefinitions="28,*,150,220,90,120" ColumnSpacing="12">
+                    <Viewbox Width="16" Height="16" IsVisible="{Binding HasPassword}" HorizontalAlignment="Left">
+                      <Canvas Width="16" Height="16">
+                        <Rectangle Canvas.Left="3" Canvas.Top="7" Width="10" Height="7" RadiusX="1.5" RadiusY="1.5" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.6" />
+                        <Path Data="M5.5,7 V5 A2.5,2.5 0 0 1 10.5,5 V7" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.6" />
+                      </Canvas>
+                    </Viewbox>
+                    <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Host}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="3" Classes="muted" Text="{Binding MapName}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="4" Text="{Binding PlayersText}" Opacity="{Binding PlayersOpacity}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <ItemsControl ItemsSource="{Binding ShownMatches}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MatchItem">
+                <Border BorderBrush="{StaticResource SoftLineBrush}" BorderThickness="0,0,0,1" Padding="20,10">
+                  <Grid ColumnDefinitions="28,*,150,220,90,120" ColumnSpacing="12">
+                    <Ellipse Width="8" Height="8" Fill="{StaticResource GoodBrush}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Players}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Classes="muted" Text="{Binding StateText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="3" Classes="muted" Text="{Binding MapName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Classes="muted" Text="{Binding PlayersCount}" VerticalAlignment="Center" />
+                    <Button Grid.Column="5" Classes="secondary small" HorizontalAlignment="Right" Content="{l:Tr Games.Spectate}" IsVisible="{Binding CanWatch}"
+                            Command="{Binding $parent[ItemsControl].((vm:GamesViewModel)DataContext).WatchCommand}" CommandParameter="{Binding}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          </StackPanel>
+          </ScrollViewer>
+          <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" IsVisible="{Binding NoRooms}">
+            <TextBlock Classes="muted" FontSize="18" HorizontalAlignment="Center" Text="{l:Tr Games.NoRooms}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+    </Grid>
+
+    <!-- The selected room -->
+    <Border Grid.Column="1" Classes="card" IsVisible="{Binding ShowDetails}">
+      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="18">
+        <views:MapPreview Height="300" Markers="{Binding SelectedMarkers}" Picture="{Binding SelectedPicture}" />
+        <StackPanel Grid.Row="1" Spacing="4">
+          <TextBlock Classes="h2" Text="{Binding SelectedTitle}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="muted" Text="{Binding SelectedDetails}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Grid.Row="2" Classes="faint" Text="{Binding SelectedSettings}" TextWrapping="Wrap" />
+        <StackPanel Grid.Row="3" Spacing="8">
+          <TextBlock Classes="label" Text="{l:Tr Games.InRoom}" IsVisible="{Binding HasSelection}" />
+          <ItemsControl ItemsSource="{Binding SelectedPlayers}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="contracts:SlotInfo">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
+                  <TextBlock FontWeight="SemiBold" Text="{Binding Login}" />
+                  <TextBlock Classes="faint" Text="{l:Tr Games.HostLower}" IsVisible="{Binding IsHost}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <StackPanel Grid.Row="4" Spacing="10">
+          <TextBox Text="{Binding JoinPassword}" PasswordChar="•" PlaceholderText="{l:Tr Games.RoomPassword}" IsVisible="{Binding SelectedHasPassword}" />
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="{Binding JoinText}" Command="{Binding JoinCommand}" IsEnabled="{Binding CanJoin}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- A new room -->
+    <!-- The fields scroll when the window is low; the buttons stay at the bottom of the card -->
+    <Border Grid.Column="1" Classes="card" IsVisible="{Binding IsCreating}">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="16">
+        <TextBlock Classes="h2" Text="{l:Tr Games.NewRoom}" />
+        <ScrollViewer Grid.Row="1">
+        <StackPanel Spacing="16">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="{l:Tr Col.Name}" />
+          <TextBox Text="{Binding NewName}" MaxLength="40" />
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="{l:Tr Col.Map}" />
+          <views:MapPreview Height="130" Markers="{Binding NewMapMarkers}" Picture="{Binding NewMapPicture}" />
+          <ComboBox ItemsSource="{Binding Maps}" SelectedItem="{Binding NewMap}" HorizontalAlignment="Stretch" MaxDropDownHeight="360">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:MapChoice">
+                <TextBlock Text="{Binding Display}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="{l:Tr Games.StartingCash}" />
+          <ComboBox ItemsSource="{Binding CashOptions}" SelectedItem="{Binding NewCash}" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <CheckBox Content="{l:Tr Room.RatedGame}" IsChecked="{Binding NewRated}" />
+        <CheckBox Content="{l:Tr Games.LimitSuperweapons}" IsChecked="{Binding NewLimitSuperweapons}" />
+        <CheckBox Content="{l:Tr Games.AllowSpectators}" IsChecked="{Binding NewAllowSpectators}" />
+        <CheckBox Content="{l:Tr Games.SpectatorDelay}" IsChecked="{Binding NewSpectatorDelay}" IsEnabled="{Binding NewAllowSpectators}" Margin="24,0,0,0" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="label" Text="{l:Tr Games.PasswordOptional}" />
+          <TextBox Text="{Binding NewPassword}" PasswordChar="•" />
+        </StackPanel>
+        </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="{l:Tr Games.CreateButton}" Command="{Binding CreateCommand}" />
+          <Button Grid.Column="1" Classes="secondary" Height="54" Content="{l:Tr Common.Cancel}" Command="{Binding ToggleCreateCommand}" />
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,171 @@
+{
+ "dataChecksum": "B649B667",
+ "zh": {
+  "AudioZH.big": {
+   "size": 23965542,
+   "hash": "41485d629b96689313b3846abd2f57c1e5cb4d17276e2f7247f7c7f8c96216a7"
+  },
+  "gensecZH.big": {
+   "size": 787464,
+   "hash": "1cc3b95cff22b2403e9b93b72960357413fca8d211cbbb3e64115d52c6bd19ec"
+  },
+  "INIZH.big": {
+   "size": 18764687,
+   "hash": "3df9c7f85b0c01104428fca869ee055f2abf5e26344c50ff78f57873a5a53504"
+  },
+  "MapsZH.big": {
+   "size": 39749312,
+   "hash": "3a0cd07e0877f14429905cb4899a7a720b4a4536168cee95d314f8cf943c48d3"
+  },
+  "Music.big": {
+   "size": 786724,
+   "hash": "ac18a81de8cfecf3a3f6162f2c6b38db2bf4a1e03265323949691549262f9f54"
+  },
+  "MusicZH.big": {
+   "size": 34741916,
+   "hash": "ade0af8e72bd77a88f3505a178b6d56e7186e4f739e631030036cd89568324ae"
+  },
+  "PatchData.big": {
+   "size": 127,
+   "hash": "2c6d408e7a8733151ee7ebeaa6a2dc9a5c1f47f0ffd7a02f11261d5512e4f38d",
+   "optional": true
+  },
+  "PatchINI.big": {
+   "size": 53717,
+   "hash": "8022aaafcf406a5305704a49c004313bdd96eeb756fd037932097471ab500516",
+   "optional": true
+  },
+  "PatchWindow.big": {
+   "size": 260789,
+   "hash": "1d4f3621a9f59e675ed009e5f04a8091ee9e58f79b71f1eade03d35a765912c3",
+   "optional": true
+  },
+  "PatchZH.big": {
+   "size": 118822,
+   "hash": "f7e45c75108179d0fdf89db7987879248a8c0124271376a4512ea0d7e5602317"
+  },
+  "ShadersZH.big": {
+   "size": 996,
+   "hash": "116105260774c3e46fab3b9f6638d6ce9f2ceba9c716c757afd31b45717ac675"
+  },
+  "SpeechZH.big": {
+   "size": 6174552,
+   "hash": "f237ddf95699ab20a7b39e4628ca28d78263344e89e873ccd01fe3d7d1286d6c"
+  },
+  "TerrainZH.big": {
+   "size": 8660432,
+   "hash": "cf6eab3b49cce4e7fc1bffd024fe3ca9f9bf9509c1cc0bd8ce6be153f2a810f0"
+  },
+  "TexturesZH.big": {
+   "size": 222753036,
+   "hash": "d3843d1830e8017ca74c7acddb29584ae7895ab9247fb426e3a3d1cbb3eb2c9f"
+  },
+  "W3DZH.big": {
+   "size": 189741064,
+   "hash": "fb1f5d5b698101f0974d658cefd5726760186167040ce79fb09dcb0c4d858d20"
+  },
+  "WindowZH.big": {
+   "size": 8493653,
+   "hash": "804d04715822a9deb76e682ba672c61c5784c985851ff63ed2a19aac5b5809dd"
+  }
+ },
+ "generals": {
+  "Audio.big": {
+   "size": 127940044,
+   "hash": "268e621fdfee2311923df0be318c28210461370e7b501cae3683afbd56da2301"
+  },
+  "gensec.big": {
+   "size": 787464,
+   "hash": "ab96b3c3c42a3cbb3643cf34186a83887167c95bc3e61d4d16c8c95efa8b84be"
+  },
+  "INI.big": {
+   "size": 7607479,
+   "hash": "98d35d8d7d5d52523900784dcdd31704645819bd30758647bec6e56455e397f0"
+  },
+  "maps.big": {
+   "size": 23554152,
+   "hash": "99ea64cfd951bfc35a948e79410bf742014cb77a118fd8d7c4158efee5f1c001"
+  },
+  "Music.big": {
+   "size": 158818808,
+   "hash": "35cde5d4fe40cc0bc510563eb54b7f0db9f1afd22d900152d519204b280c3199"
+  },
+  "Patch.big": {
+   "size": 1462590,
+   "hash": "bdecc118141983ac5d241942d2dcefa9b7149a9f3e87ff150451a08b67dcc6a6"
+  },
+  "PatchData.big": {
+   "size": 127,
+   "hash": "2c6d408e7a8733151ee7ebeaa6a2dc9a5c1f47f0ffd7a02f11261d5512e4f38d",
+   "optional": true
+  },
+  "PatchINI.big": {
+   "size": 53348,
+   "hash": "1688f31ee73bd01f7966e4e2d1c5776344f66c06675f84b3c95dd405616ca022",
+   "optional": true
+  },
+  "PatchWindow.big": {
+   "size": 261069,
+   "hash": "25885186591c2b8414a2d5b3a1dd7349231be72e07196c1cedcfe98541f0ef06",
+   "optional": true
+  },
+  "shaders.big": {
+   "size": 1200,
+   "hash": "5996ccb4189f91f98c877de89a1d5dbf7048cace6687ea4509a05cd9afbccd12"
+  },
+  "Speech.big": {
+   "size": 13479230,
+   "hash": "371623794ccaa05a62751fe82dcfd5c6c50e1a900f7911ef2868ca676d3860b7"
+  },
+  "Terrain.big": {
+   "size": 48342856,
+   "hash": "7c20471eb32500ac596b5eba18cb2bf56e2eace812e77368d37576244581a835"
+  },
+  "Textures.big": {
+   "size": 333031108,
+   "hash": "2ac48a4a263b12076510441eb725cb5d6287dda7b5733e2f1f08e54544e23936"
+  },
+  "W3D.big": {
+   "size": 184549391,
+   "hash": "416c7e23350a9c3a509d60810c65f033a212e4baabfcd2f5a37717f63e2b7255"
+  },
+  "Window.big": {
+   "size": 7962700,
+   "hash": "4fed36c761ef30e5f48fd3eec5fe6d988d8150a5f9a6549981b08d1155c01b2a"
+  }
+ },
+ "english": {
+  "zh": {
+   "AudioEnglishZH.big": {
+    "size": 58326522,
+    "hash": "4014699c521c970fa401c496c7007400ddcef9d95b5d758d57f02943a21a24db"
+   },
+   "EnglishZH.big": {
+    "size": 80472928,
+    "hash": "23e4cc15d5f738df53a68937ec956128758112af0569238fe5474c1c06ea208d"
+   },
+   "SpeechEnglishZH.big": {
+    "size": 254275694,
+    "hash": "5ad6373bf719121f51f6e732197ecfae6359326b15067c8285075365a40bf565"
+   },
+   "W3DEnglishZH.big": {
+    "size": 2696872,
+    "hash": "66bca18a2c59743f647cd9dea79f377e76f21edf6e1fe90be31823eacfc93b2b"
+   }
+  },
+  "generals": {
+   "AudioEnglish.big": {
+    "size": 104744592,
+    "hash": "3e32a41e4b59d0866ebda2b2f60a0baf6d7514983827da57b6a7702361f47293"
+   },
+   "English.big": {
+    "size": 2774948,
+    "hash": "a4c5137902e95a111af2371743e5f09e339be9765f1b89fd65966a02f78a8f57"
+   },
+   "SpeechEnglish.big": {
+    "size": 269104188,
+    "hash": "188ca527e3b00032ea3fa8adb7a6f56a88013516f0b8516dad6d9093b92a6c5a"
+   }
+  }
+ }
+}

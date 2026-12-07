@@ -1,0 +1,18 @@
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+matches/
+publish/
+.vs/
+.idea/
+*.user
+screens/
+__pycache__/
+
+# The web lobby: its packages, and its build, which make-kits puts into the site.
+web/node_modules/
+deploy/site/app/
+.claude/
+web/*.local

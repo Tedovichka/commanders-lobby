@@ -1,0 +1,53 @@
+{
+  "id": "eod",
+  "version": "0986-p11-20261104",
+  "title": "The End of Days",
+  "release": "0.98.6 Patch 11",
+  "dataChecksum": "D5E2E736",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts"
+  ],
+  "permission": "Not hosted for the players yet: test stands only (testOnly).",
+  "downloads": [
+    {
+      "file": "MODDB_Ver11.rar",
+      "bytes": 669580641,
+      "md5": "0b56d18bab69d45d5a9539fc131d1fc7",
+      "page": "https://www.moddb.com/mods/the-end-of-days/downloads/teod-0986-p11-full-version"
+    }
+  ],
+  "archives": [
+    "!TEOD_Window.big",
+    "!TEOD_W3D.big",
+    "!TEOD_Voices.big",
+    "!TEOD_Textures.big",
+    "!TEOD_Terrain.big",
+    "!TEOD_Speech.big",
+    "!TEOD_Sounds.big",
+    "!TEOD_Music.big",
+    "!TEOD_Maps.big",
+    "!TEOD_INI.big",
+    "!TEOD_English.big"
+  ],
+  "loose": [
+    {
+      "download": "MODDB_Ver11.rar",
+      "from": "Data/English/generals.csf",
+      "path": "Data/English/generals.csf"
+    },
+    {
+      "download": "MODDB_Ver11.rar",
+      "from": "Data/Scripts",
+      "path": "Data/Scripts"
+    }
+  ],
+  "readme": "!TEOD Installation.txt",
+  "options": {
+    "language": "English (its loose Data/English/generals.csf)",
+    "left out": "The End of Days_Modded.exe (a patched game exe), d3d8.dll (a Direct3D wrapper), Data/Backup Scripts (copies of the vanilla scripts), Data/English/Movies (the generals' challenge videos), the bitmaps"
+  }
+}

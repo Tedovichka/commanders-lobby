@@ -1,0 +1,41 @@
+{
+  "id": "raredux",
+  "version": "1.0.5-20261104",
+  "title": "C&C Red Alert Redux",
+  "release": "v1.0.5",
+  "dataChecksum": "916D9E07",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts"
+  ],
+  "permission": "Not hosted for the players yet: test stands only (testOnly).",
+  "downloads": [
+    {
+      "file": "CCRARDX_1_0_5.zip",
+      "bytes": 1004783036,
+      "md5": "8acd8ccf50ae1d35e56f33181dcf4512",
+      "page": "https://www.moddb.com/mods/command-conquer-red-alert-redux/downloads/cc-red-alert-redux-v105-open-format-files"
+    }
+  ],
+  "archives": [
+    "Shaders2ZH.big",
+    "AIZH.big",
+    "00_CCRARDXWINDOW.big",
+    "00_CCRARDXTERRAIN.big",
+    "00_CCRARDXSHADERS2.big",
+    "00_CCRARDXSHADERS.big",
+    "00_CCRARDXMAPS.big",
+    "00_CCRARDXLANGUAGE.big",
+    "00_CCRARDXINI.big",
+    "00_CCRARDXAUDIO.big",
+    "00_CCRARDXART.big",
+    "00_CCRARDXAI.big"
+  ],
+  "options": {
+    "edition": "open format files (no installer, no ReShade)",
+    "left out": "the loose files left out: the Windows wrappers and ReShade, WorldBuilder, the launchers, Data/Movies (campaign briefings), Data/Cursors"
+  }
+}

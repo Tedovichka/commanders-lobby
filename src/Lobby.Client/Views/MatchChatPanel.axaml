@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.MatchChatPanel"
+             x:DataType="vm:MatchChatViewModel">
+  <!-- The chat of the match beside a page over it: the lines and a line to write, the page stays -->
+  <Border Classes="card" Padding="20,16">
+    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
+      <TextBlock Classes="label" Text="{l:Tr MatchChat.Title}" />
+      <Grid Grid.Row="1">
+        <TextBlock Classes="faint" Text="{l:Tr MatchChat.Empty}" IsVisible="{Binding HasNoLines}" />
+        <ScrollViewer x:Name="History">
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MatchChatLine">
+                <!-- The runs stay on one line: whitespace between them would show as spaces. -->
+                <TextBlock TextWrapping="Wrap" FontSize="16" Margin="0,3"><Run Text="{Binding Prefix}" Foreground="{StaticResource FaintBrush}" /><Run Text="{Binding From}" FontWeight="SemiBold" Foreground="{Binding Brush}" /><Run Text=": " /><Run Text="{Binding Text}" /></TextBlock>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+      <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsPlayer}">
+        <ToggleButton Classes="pill" Content="{l:Tr MatchChat.Everyone}" IsChecked="{Binding ToEveryone}" />
+        <ToggleButton Classes="pill" Content="{l:Tr MatchChat.Allies}" IsChecked="{Binding ToAllies}" />
+      </StackPanel>
+      <TextBox x:Name="Input" Grid.Row="3" Text="{Binding Text}" MaxLength="300" PlaceholderText="{Binding Placeholder}">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding SendCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+    </Grid>
+  </Border>
+</UserControl>

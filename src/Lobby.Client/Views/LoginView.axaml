@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.LoginView"
+             x:DataType="vm:LoginViewModel">
+  <Grid>
+    <!-- The mark and the name, and under them the form, in the middle -->
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="36" Width="460">
+      <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
+        <Canvas Width="52" Height="52">
+          <Path Data="M7,35 L26,14 L45,35" Stroke="{StaticResource AccentBrush}" StrokeThickness="5" StrokeJoin="Round" />
+          <Path Data="M14,43 L26,30 L38,43" Stroke="{StaticResource TextBrush}" StrokeThickness="5" StrokeJoin="Round" />
+        </Canvas>
+        <TextBlock Classes="label" FontSize="28" FontWeight="Bold" Text="{l:Tr Common.ProjectName}" VerticalAlignment="Center" />
+      </StackPanel>
+
+      <Border Classes="card" Padding="36">
+        <StackPanel Spacing="20">
+          <TextBlock Classes="h2" FontSize="34" Text="{Binding Title}" />
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="{l:Tr Login.Login}" />
+            <TextBox Text="{Binding Login}" PlaceholderText="{l:Tr Login.LoginHint}" />
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="{l:Tr Login.Password}" />
+            <TextBox Text="{Binding Password}" PasswordChar="•" RevealPassword="{Binding #ShowPassword.IsChecked}" />
+            <TextBox Text="{Binding PasswordRepeat}" PasswordChar="•" PlaceholderText="{l:Tr Login.PasswordRepeat}" IsVisible="{Binding IsRegister}" />
+            <Grid ColumnDefinitions="*,Auto">
+              <CheckBox Grid.Column="0" Content="{l:Tr Login.Remember}" IsChecked="{Binding Remember}" />
+              <ToggleButton Grid.Column="1" x:Name="ShowPassword" Classes="pill" Height="32" Padding="10,0" FontSize="13" Content="{l:Tr Login.Show}" />
+            </Grid>
+          </StackPanel>
+
+          <!-- Only what keeps the player from playing: the server out of reach, the game not found -->
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding ServerProblem}">
+            <Ellipse Width="10" Height="10" Fill="{StaticResource BadBrush}" />
+            <TextBlock Text="{Binding ServerStatus}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding !GameFound}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Ellipse Width="10" Height="10" Fill="{StaticResource BadBrush}" />
+              <TextBlock Text="{Binding GameStatus}" TextWrapping="Wrap" MaxWidth="250" />
+            </StackPanel>
+            <Button Grid.Column="1" Classes="secondary small" Content="{l:Tr Login.Folder}" Command="{Binding BrowseGameCommand}" />
+          </Grid>
+
+          <TextBlock Text="{Binding Error}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                     IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+          <Button Classes="primary" HorizontalAlignment="Stretch" Content="{Binding SubmitText}" Command="{Binding SubmitCommand}"
+                  IsEnabled="{Binding !Busy}" IsDefault="True" />
+
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+            <TextBlock Classes="muted" FontSize="15" Text="{Binding SwitchText}" VerticalAlignment="Center" />
+            <Button Classes="link" FontSize="15" Content="{Binding SwitchAction}" Command="{Binding SwitchModeCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Footer -->
+    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Orientation="Horizontal" Spacing="20" Margin="0,0,0,28">
+      <TextBlock Classes="faint" Text="{Binding Version}" VerticalAlignment="Center" />
+      <Button Classes="link" FontSize="13" Content="{l:Tr Common.QuitGame}" Command="{Binding QuitCommand}" IsVisible="{Binding CanQuit}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -1,0 +1,41 @@
+{
+  "id": "tdredux",
+  "version": "1.5.5-20261104",
+  "title": "C&C Tiberian Dawn Redux",
+  "release": "v1.5.5",
+  "dataChecksum": "5882FFB5",
+  "base": {
+    "game": "zh104",
+    "communityPatch": false
+  },
+  "hide": [
+    "Data/Scripts"
+  ],
+  "permission": "Not hosted for the players yet: test stands only (testOnly).",
+  "downloads": [
+    {
+      "file": "CCTDRDX_1_5_5.zip",
+      "bytes": 2582212474,
+      "md5": "5ae66d7c8edadc5794dc481fe6050846",
+      "page": "https://www.moddb.com/mods/command-conquer-tiberian-dawn-redux/downloads/cc-tiberian-dawn-redux-v155-open-format-files"
+    }
+  ],
+  "archives": [
+    "Shaders2ZH.big",
+    "AIZH.big",
+    "00_CCTDRDXWINDOW.big",
+    "00_CCTDRDXTERRAIN.big",
+    "00_CCTDRDXSHADERS2.big",
+    "00_CCTDRDXSHADERS.big",
+    "00_CCTDRDXMAPS.big",
+    "00_CCTDRDXLANGUAGE.big",
+    "00_CCTDRDXINI.big",
+    "00_CCTDRDXAUDIO.big",
+    "00_CCTDRDXART.big",
+    "00_CCTDRDXAI.big"
+  ],
+  "options": {
+    "edition": "open format files (no installer, no ReShade)",
+    "left out": "the loose files left out: the Windows wrappers and ReShade, WorldBuilder, the launchers, Data/Movies (campaign briefings), Data/Cursors"
+  }
+}

@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.LoadingView"
+             x:DataType="vm:LoadingViewModel">
+  <UserControl.Styles>
+    <!-- A player who is in the game already -->
+    <Style Selector="TextBlock.label.in">
+      <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" Margin="96,56" RowSpacing="40">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" FontSize="16" Text="{Binding Title}" />
+      <TextBlock Classes="h1" FontSize="64" Text="{Binding MapName}" />
+      <TextBlock Classes="muted" Text="{Binding Subtitle}" />
+    </StackPanel>
+
+    <ItemsControl Grid.Row="1" ItemsSource="{Binding Players}" VerticalAlignment="Center" IsVisible="{Binding FewPlayers}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <UniformGrid Columns="2" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PlayerCard">
+          <Border Classes="card" Padding="0" Margin="0,0,16,16" ClipToBounds="True">
+            <Grid ColumnDefinitions="8,*">
+              <Border Background="{Binding Brush}" CornerRadius="6,0,0,6" />
+              <StackPanel Grid.Column="1" Margin="24,20" Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="display" FontSize="32" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="label" FontSize="14" VerticalAlignment="Center" Text="{Binding Status}"
+                             Classes.in="{Binding IsIn}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="muted" Text="{Binding Army}" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding Team}" />
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Up to 32 players: small cards in four columns -->
+    <ItemsControl Grid.Row="1" ItemsSource="{Binding Players}" VerticalAlignment="Center" IsVisible="{Binding ManyPlayers}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <UniformGrid Columns="4" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PlayerCard">
+          <Border Classes="card" Padding="0" Margin="0,0,10,8" ClipToBounds="True">
+            <Grid ColumnDefinitions="6,*">
+              <Border Background="{Binding Brush}" CornerRadius="6,0,0,6" />
+              <StackPanel Grid.Column="1" Margin="14,7" Spacing="1">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="display" FontSize="17" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="label" FontSize="11" VerticalAlignment="Center" Text="{Binding Status}"
+                             Classes.in="{Binding IsIn}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="muted" FontSize="12" Text="{Binding Army}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="muted" FontSize="12" Text="{Binding Team}" />
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="20">
+      <StackPanel Spacing="10" VerticalAlignment="Center">
+        <TextBlock FontSize="18" Text="{Binding Status}" TextWrapping="Wrap" />
+        <TextBlock Classes="muted" FontSize="15" Text="{Binding Report.Status}" TextWrapping="Wrap" IsVisible="{Binding Report.HasStatus}" />
+        <!-- How far the load is, as a line from start to end, without numbers -->
+        <ProgressBar IsIndeterminate="{Binding ProgressUnknown}" Minimum="0" Maximum="100" Value="{Binding LoadPercent, FallbackValue=0, TargetNullValue=0}"
+                     Height="12" MinHeight="12" CornerRadius="6" Foreground="{StaticResource AccentBrush}" Background="{StaticResource RaisedBrush}" />
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+        <Button Classes="secondary" Height="54" Content="{l:Tr Report.Send}" Command="{Binding Report.SendCommand}" IsVisible="{Binding Crashed}" />
+        <Button Classes="primary" Content="{l:Tr Common.BackToGame}" Command="{Binding RejoinCommand}" IsVisible="{Binding CanRejoin}" />
+        <Button Classes="secondary" Height="54" Content="{l:Tr Common.ToLobby}" Command="{Binding LeaveCommand}" IsVisible="{Binding CanLeave}" />
+      </StackPanel>
+    </Grid>
+  </Grid>
+</UserControl>

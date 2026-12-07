@@ -1,0 +1,105 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             xmlns:views="using:Lobby.Client.Views"
+             x:Class="Lobby.Client.App"
+             RequestedThemeVariant="Dark">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <Color x:Key="GroundColor">#0D1015</Color>
+      <Color x:Key="PanelColor">#151A21</Color>
+      <Color x:Key="BarColor">#12161C</Color>
+      <Color x:Key="RaisedColor">#1F2630</Color>
+      <Color x:Key="LineColor">#2A323D</Color>
+      <Color x:Key="SoftLineColor">#1F2630</Color>
+      <Color x:Key="TextColor">#E9EDF2</Color>
+      <Color x:Key="MutedColor">#A3ADBA</Color>
+      <Color x:Key="FaintColor">#8A95A3</Color>
+      <Color x:Key="AccentColor">#F0A641</Color>
+      <Color x:Key="OnAccentColor">#17110A</Color>
+      <Color x:Key="GoodColor">#5CC98A</Color>
+      <Color x:Key="BadColor">#F08A80</Color>
+
+      <SolidColorBrush x:Key="GroundBrush" Color="{StaticResource GroundColor}" />
+      <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}" />
+      <SolidColorBrush x:Key="BarBrush" Color="{StaticResource BarColor}" />
+      <SolidColorBrush x:Key="RaisedBrush" Color="{StaticResource RaisedColor}" />
+      <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}" />
+      <SolidColorBrush x:Key="SoftLineBrush" Color="{StaticResource SoftLineColor}" />
+      <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+      <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MutedColor}" />
+      <SolidColorBrush x:Key="FaintBrush" Color="{StaticResource FaintColor}" />
+      <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="OnAccentBrush" Color="{StaticResource OnAccentColor}" />
+      <SolidColorBrush x:Key="GoodBrush" Color="{StaticResource GoodColor}" />
+      <SolidColorBrush x:Key="BadBrush" Color="{StaticResource BadColor}" />
+
+      <!-- The lists of choices in the colors of the client, not of the Fluent theme. -->
+      <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="{StaticResource BarColor}" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="{StaticResource BarColor}" />
+      <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="{StaticResource PanelColor}" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#3A4452" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="{StaticResource SoftLineColor}" />
+      <SolidColorBrush x:Key="ComboBoxForegroundDisabled" Color="{StaticResource FaintColor}" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{StaticResource PanelColor}" />
+      <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{StaticResource LineColor}" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="{StaticResource RaisedColor}" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="{StaticResource RaisedColor}" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#2A2418" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#352C1C" />
+      <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#352C1C" />
+      <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="{StaticResource AccentColor}" />
+      <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="{StaticResource AccentColor}" />
+
+      <FontFamily x:Key="BodyFont">avares://CommandersOnline/Assets/Fonts/Plex#IBM Plex Sans</FontFamily>
+      <FontFamily x:Key="DisplayFont">avares://CommandersOnline/Assets/Fonts/PlexCondensed#IBM Plex Sans Condensed</FontFamily>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://CommandersOnline/Styles/Theme.axaml" />
+  </Application.Styles>
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:StartingViewModel">
+      <views:StartingView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:LoginViewModel">
+      <views:LoginView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:HomeViewModel">
+      <views:HomeView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:GamesViewModel">
+      <views:GamesView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:RoomViewModel">
+      <views:RoomView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:LoadingViewModel">
+      <views:LoadingView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ResultsViewModel">
+      <views:ResultsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel">
+      <views:SettingsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MatchPlayersViewModel">
+      <views:MatchPlayersView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MatchWaitingViewModel">
+      <views:MatchWaitingView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MatchMenuViewModel">
+      <views:MatchMenuView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:MatchChatViewModel">
+      <views:MatchChatView />
+    </DataTemplate>
+  </Application.DataTemplates>
+</Application>

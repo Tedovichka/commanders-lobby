@@ -1,0 +1,25 @@
+{
+  "id": "lofs",
+  "version": "1.03-en-20261104r1",
+  "title": "Light of Five Stars",
+  "release": "1.03 (2008), English text of July 2026",
+  "dataChecksum": "F35F38DB",
+  "base": { "game": "zh104", "communityPatch": false },
+  "hide": [ "Data/Scripts" ],
+  "readme": "readme.txt",
+  "downloads": [
+    { "file": "lofs103.rar", "bytes": 203429364, "md5": "d8d9722c2a991e8ad7cce26a9b271d48", "page": "https://www.moddb.com/mods/light-of-five-star/downloads/light-of-five-stars-v103" },
+    { "file": "LoFS_English_upd2.rar", "bytes": 133040, "md5": "6e3db0f22c16477ef11c57b54536e22d", "page": "https://www.moddb.com/mods/light-of-five-star/downloads/english-patch-for-lofs-v103-retranslated-by-ai" }
+  ],
+  "installers": [
+    { "download": "lofs103.rar", "from": "lofs103cn.exe", "entries": { "1": "5STARS.big", "2": "Music5s.big" } }
+  ],
+  "loose": [
+    { "download": "LoFS_English_upd2.rar", "from": "Generals.str", "path": "Data/Generals.str" }
+  ],
+  "archives": [
+    "Music5s.big",
+    "5STARS.big"
+  ],
+  "options": { "language": "English (the AI translation of July 2026; the mod's own text is Chinese)", "left out": "its game.dat and generals.exe (the engine is ours), the third party's 1.3 Enhanced Patch, the background music pack" }
+}

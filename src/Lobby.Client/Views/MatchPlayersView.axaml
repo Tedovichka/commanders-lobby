@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Lobby.Client.Services"
+             xmlns:vm="using:Lobby.Client.ViewModels"
+             x:Class="Lobby.Client.Views.MatchPlayersView"
+             x:DataType="vm:MatchPlayersViewModel">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="96,56" RowSpacing="32">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="label" FontSize="16" Text="{l:Tr MatchPlayers.Title}" />
+      <TextBlock Classes="h1" FontSize="56" Text="{Binding MapName}" />
+      <TextBlock Classes="muted" Text="{Binding Summary}" />
+    </StackPanel>
+
+    <Border Grid.Row="1" Classes="card" Padding="0" VerticalAlignment="Top">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MatchPlayerRow">
+              <Border BorderBrush="{StaticResource SoftLineBrush}" BorderThickness="0,0,0,1" MinHeight="58" Padding="0,0,24,0">
+                <Grid ColumnDefinitions="6,*,260,180,180" ColumnSpacing="16">
+                  <Border Background="{Binding Color}" />
+                  <TextBlock Grid.Column="1" Margin="10,0,0,0" FontSize="18" FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center"
+                             Classes.muted="{Binding Out}" />
+                  <TextBlock Grid.Column="2" Classes="muted" FontSize="16" Text="{Binding Army}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Classes="muted" FontSize="16" Text="{Binding Team}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" FontSize="16" Text="{Binding State}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                             Classes.faint="{Binding Out}" Classes.bad="{Binding Lost}" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <TextBlock Classes="faint" Text="{l:Tr Hint.EscBackToGame}" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Classes="primary" Width="320" Height="60" Content="{l:Tr Common.BackToGame}" Command="{Binding BackCommand}" />
+    </Grid>
+  </Grid>
+</UserControl>
