@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { clientSettings } from '../clientSettings';
 import { controlBarChoice } from '../controlBar';
-import { engine, engineControlBar, engineRenderer, nativeShell } from '../engine';
+import { engine, engineControlBar, engineRenderer, nativeShell, onOwnEngine } from '../engine';
 import { frontend } from '../frontend';
 import { gameSync } from '../games';
 import { lobbyBack, usePadNavigation } from '../gamepad';
@@ -59,11 +59,15 @@ export function App() {
   // A page of before an update of the site loads again: the game servers may not take its engine. A match that
   // runs plays to its end, and a copy of the game being kept in this browser finishes first. A page whose lobby is in
   // another window or app stays as it is: loaded again, it would open as the newest one and take the lobby back.
+  // A match that starts on this page's own engine page (onOwnEngine) is played too, from its ticket through the
+  // engine's start (FrontendView.launching), as one that runs: its game server ends a match that nobody joins.
   const siteUpdated = useSiteUpdated();
+  const launching = useSyncExternalStore(frontend.subscribe, () => frontend.get().launching);
+  const matchStarts = onOwnEngine(view.starting) || (launching && game.state === 'ready');
   useEffect(() => {
-    if (siteUpdated && view.phase !== 'elsewhere' && game.state !== 'match' && !game.storing && !game.benchmark?.running)
+    if (siteUpdated && view.phase !== 'elsewhere' && game.state !== 'match' && !matchStarts && !game.storing && !game.benchmark?.running)
       window.location.reload();
-  }, [siteUpdated, view.phase, game.state, game.storing, game.benchmark?.running]);
+  }, [siteUpdated, view.phase, game.state, matchStarts, game.storing, game.benchmark?.running]);
 
   // The account's lobby went to another window or app, or its match plays there: the engine of this page leaves its
   // match without a word to the game server, which keeps the player's place for the one that has the lobby now (the

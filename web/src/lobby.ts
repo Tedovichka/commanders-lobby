@@ -503,7 +503,10 @@ export class Lobby {
     if (now && now.matchId !== result.matchId)
       return skip();
     const mine = this.view.activeGame?.matchId === result.matchId;
-    this.set({ result, awaitingResult, activeGame: mine ? null : this.view.activeGame, rejoinUntil: mine ? 0 : this.view.rejoinUntil });
+    // A ticket of the match that ended is none to start any more: an engine that was still changing for it, or that waited
+    // for its folder, would join a match that is over, and a page of before an update of the site waits for it (App).
+    const starting = this.view.starting && sameMatch(this.view.starting.matchId, result.matchId) ? null : this.view.starting;
+    this.set({ result, awaitingResult, starting, activeGame: mine ? null : this.view.activeGame, rejoinUntil: mine ? 0 : this.view.rejoinUntil });
     // The match just played comes first in what the lobby offers.
     void this.loadRecent();
   }

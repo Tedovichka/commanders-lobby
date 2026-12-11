@@ -65,17 +65,24 @@ public sealed class LobbyHub : Hub<ILobbyClient>
     {
         HttpContext? http = Context.GetHttpContext();
         // A page of before an update of the site: its engine would join matches that never see it. It is told to
-        // load again, and goes. Pages from before this check send no build and go as well.
+        // load again, and goes. Pages from before this check send no build and go as well. A player whose match starts
+        // or runs keeps the lobby on such a page until it is over, as across the restart of a deploy: the page plays the
+        // match on its engine page (GameTicket.EnginePath) and loads again after it, and its way back into the match
+        // goes through the hub.
+        bool inMatch = _matches.InMatch(Me);
         if (!_site.Takes(http?.Request.Query["build"].ToString()))
         {
             await Clients.Caller.SiteUpdated();
-            Context.Abort();
-            return;
+            if (!inMatch)
+            {
+                Context.Abort();
+                return;
+            }
         }
         // One client of an account at a time (ActiveClients): a client that may not take the lobby over is told why, and
         // goes, before it is anywhere: in the players online, in its room, or given a ticket.
         ClientJoin join = _clients.Join(Me, http?.Request.Query[HubQuery.Client].ToString() ?? "", http?.Request.Query[HubQuery.Connect].ToString() ?? "",
-            _matches.InMatch(Me), Context, out HubCallerContext? replaced);
+            inMatch, Context, out HubCallerContext? replaced);
         if (join != ClientJoin.Active)
         {
             if (join == ClientJoin.PlayingElsewhere)

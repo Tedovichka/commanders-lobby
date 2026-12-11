@@ -71,6 +71,9 @@ export interface FrontendView {
   lines: MatchChatLine[];
   /** The ticket of the match that the engine plays. */
   ticket: GameTicket | null;
+  /** The engine is on the start of the ticket's match: from the ticket taken until the engine says the match started, ended
+   *  or failed. A page of before an update of the site loads again only after it (App), as after a match that runs. */
+  launching: boolean;
   /** The server refused the data of the game: the checksum of the server's data, then of this game's. */
   dataRejected: [number, number] | null;
   /** The player goes back into his match once the engine is up (Shell): the engine page loaded again at the rate
@@ -129,7 +132,7 @@ function parseSettings(payload: Uint8Array): Record<string, number> {
 }
 
 export class Frontend {
-  private view: FrontendView = { page: null, toAllies: false, chatOverGame: false, waiting: null, settings: {}, loadPercent: -1, lines: [], ticket: null, dataRejected: null, rejoinWhenReady: false };
+  private view: FrontendView = { page: null, toAllies: false, chatOverGame: false, waiting: null, settings: {}, loadPercent: -1, lines: [], ticket: null, launching: false, dataRejected: null, rejoinWhenReady: false };
   private readonly listeners = new Set<() => void>();
   /** Where the overlay goes back to when its page closes: a page over the waiting one returns to it. */
   private returnTo: OverlayPage | null = null;
@@ -156,7 +159,7 @@ export class Frontend {
     this.returnTo = null;
     this.leftOnPurpose = null;
     this.surrenderedMatch = null;
-    this.set({ ticket, page: null, waiting: null, loadPercent: -1, lines: [], dataRejected: null });
+    this.set({ ticket, launching: true, page: null, waiting: null, loadPercent: -1, lines: [], dataRejected: null });
   }
 
   /** A message of the game to the lobby. */
@@ -203,7 +206,7 @@ export class Frontend {
         if (ticket && !ticket.spectator && payload[0] === MatchEndNormal && how !== MatchEndedConnectionLost)
           lobby.awaitResult(ticket, this.surrenderedMatch === ticket.matchId || how === MatchEndedSurrendered);
         this.returnTo = null;
-        this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, dataRejected: rejected });
+        this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, launching: false, dataRejected: rejected });
         break;
       }
     }
@@ -216,6 +219,9 @@ export class Frontend {
     // The end of a match before the one the lobby has begun touches nothing of the new one: the page names the match.
     if (this.ofAnotherMatch(end?.matchId))
       return;
+    // The start of the match is over, whichever way it ended.
+    if (this.view.launching)
+      this.set({ launching: false });
     // Another rate of the logic: the engine page loads again at the server's by itself, and the match goes on. A
     // connection that the server dropped: the match goes on with a new hello, as BACK TO GAME would give.
     // A link that the server closed after the player surrendered or left is the end of his match, not a loss: the match
@@ -226,7 +232,7 @@ export class Frontend {
       // The match goes on: no results page waits for an ending, the lobby offers the way back.
       lobby.cancelAwaitResult();
       this.returnTo = null;
-      this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, rejoinWhenReady: true });
+      this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, launching: false, rejoinWhenReady: true });
       return;
     }
     // Another protocol: the page is older than the servers, and loads again (App) once the site says it has a newer build.
@@ -248,7 +254,7 @@ export class Frontend {
       return;
     const checksum = (hex?: string) => parseInt(hex ?? '0', 16) >>> 0;
     this.returnTo = null;
-    this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, dataRejected: [checksum(end.serverChecksum), checksum(end.dataChecksum)] });
+    this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, launching: false, dataRejected: [checksum(end.serverChecksum), checksum(end.dataChecksum)] });
   }
 
   /** The match the engine started last, as its page said; null before any or with a page that does not say. */
@@ -258,6 +264,14 @@ export class Frontend {
   engineMatchStarted(detail: unknown) {
     const id = (detail as { matchId?: string } | null)?.matchId;
     this.engineMatchId = id ? id.toLowerCase() : null;
+    if (this.view.launching)
+      this.set({ launching: false });
+  }
+
+  /** The start of the ticket's match failed: the engine did not take it, or the start threw before (Shell). */
+  launchFailed() {
+    if (this.view.launching)
+      this.set({ launching: false });
   }
 
   /** Whether an end of the engine's match (of matchId) is of another match than the ticket the lobby has now. */
@@ -351,7 +365,7 @@ export class Frontend {
   rejoinAfterRestart() {
     lobby.cancelAwaitResult();
     this.returnTo = null;
-    this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, rejoinWhenReady: true });
+    this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, launching: false, rejoinWhenReady: true });
   }
 
   rejoined() {
@@ -365,7 +379,7 @@ export class Frontend {
   matchGone() {
     lobby.cancelAwaitResult();
     this.returnTo = null;
-    this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, rejoinWhenReady: false });
+    this.set({ page: null, waiting: null, loadPercent: -1, ticket: null, launching: false, rejoinWhenReady: false });
   }
 
   /** USE HERE, CONTINUE HERE (Elsewhere): once this page has the lobby and its engine is up, back into the account's match, if one plays. */
@@ -471,6 +485,7 @@ export const frontend = new Frontend();
 engine.onFrontend = (kind, payload) => frontend.receive(kind, payload);
 engine.onMatchEnded = (detail) => frontend.matchEnded(detail);
 engine.onMatchStarted = (detail) => frontend.engineMatchStarted(detail);
+engine.onMatchFailed = () => frontend.launchFailed();
 engine.onTouchChat = () => frontend.chatByTouch();
 
 // The dev server lets the pages over a match be looked at without a server: window.__frontend.showPage(3).

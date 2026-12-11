@@ -857,6 +857,16 @@ public sealed class PinnedSiteLobbyFactory : LobbyFactory
         File.WriteAllText(Path.Combine(Site, "patch", version, "index.json"), index);
         File.WriteAllText(Path.Combine(Site, "patch", "index.json"), index);
     }
+
+    /// <summary>The web lobby's page of a deploy, naming the script of its build; null: a page that names none, as the
+    /// fixture's own, which every page passes (SiteBuild).</summary>
+    public void PutApp(string? script)
+    {
+        string page = Path.Combine(Site, "app", "index.html");
+        File.WriteAllText(page, script is null ? "<div id=\"root\"></div>" : $"<script type=\"module\" crossorigin src=\"{script}\"></script>");
+        // Another time than the page before, whatever the steps of the clock: the lobby reads the page again by it.
+        File.SetLastWriteTimeUtc(page, DateTime.UtcNow.AddMinutes(script is null ? 2 : 1));
+    }
 }
 
 public sealed class PinnedSiteTests : IClassFixture<PinnedSiteLobbyFactory>
@@ -895,5 +905,55 @@ public sealed class PinnedSiteTests : IClassFixture<PinnedSiteLobbyFactory>
         GameTicket again = await hub.InvokeAsync<GameTicket>(LobbyMethods.Rejoin);
         Assert.Equal("/patch/v1/index.json", again.GameIndex);
         Assert.Equal(ticket.EnginePath, again.EnginePath);
+    }
+
+    // deploy-start: a deploy puts the next site in place while a match starts. The page of before, which connects again as
+    // across the restart of the lobby, is told that the site was updated and keeps the lobby, with its way back into the
+    // match, which it plays before it loads again; a page of before whose player has no match is sent away.
+    [Fact]
+    public async Task APageOfBeforeADeployKeepsTheLobbyWhileItsMatchStarts()
+    {
+        HubConnection node = new TestNodeConnector(_factory).Hub(new Uri(_factory.Server.BaseAddress, NodeRoutes.Hub), NodeLobbyFactory.Key);
+        node.On<NodeGame, string?>(NodeMethods.StartGame, _ => Task.FromResult<string?>(null));
+        await node.StartAsync();
+        await using HubConnection disposeNode = node;
+        NodeWelcome welcome = await node.InvokeAsync<NodeWelcome>(NodeMethods.Hello, new NodeHello("deploying", "", 1, NodeLobbyFactory.Build, Array.Empty<Guid>()));
+        Assert.Null(welcome.Refused);
+
+        AuthResponse account = await _factory.RegisterAsync("DeployHost");
+        AuthResponse idle = await _factory.RegisterAsync("DeployIdle");
+        HubConnection hub = await _factory.ConnectAsync(account.Token);
+        await using HubConnection disposeHost = hub;
+        TaskCompletionSource<GameTicket> starting = Wait.On<GameTicket>(hub, nameof(ILobbyClient.GameStarting));
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("Deploying", "tournament-tundra", "local", null, null));
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.SetBot, 1, BotDifficulty.Easy);
+        await hub.InvokeAsync<Guid>(LobbyMethods.StartGame);
+        GameTicket ticket = await Wait.ForAsync(starting);
+
+        const string before = "/app/assets/index-Before1.js";
+        _factory.PutApp("/app/assets/index-After1.js");
+        try
+        {
+            await using HubConnection again = _factory.Connection(account.Token, "", HubQuery.Resume, before);
+            TaskCompletionSource<bool> updated = Wait.Told(again, nameof(ILobbyClient.SiteUpdated));
+            await again.StartAsync();
+            await Wait.ForAsync(updated);
+            LobbyState state = await again.InvokeAsync<LobbyState>(LobbyMethods.GetState);
+            Assert.NotNull(state.ActiveGame);
+            Assert.Equal(ticket.MatchId, state.ActiveGame.MatchId);
+            Assert.Equal(HubConnectionState.Connected, again.State);
+
+            await using HubConnection away = _factory.Connection(idle.Token, "", HubQuery.Open, before);
+            TaskCompletionSource<bool> sentAway = Wait.Told(away, nameof(ILobbyClient.SiteUpdated));
+            await Wait.StartRefusedAsync(away);
+            await Wait.ForAsync(sentAway);
+            for (int i = 0; i < 100 && away.State != HubConnectionState.Disconnected; i++)
+                await Task.Delay(100);
+            Assert.Equal(HubConnectionState.Disconnected, away.State);
+        }
+        finally
+        {
+            _factory.PutApp(null);
+        }
     }
 }

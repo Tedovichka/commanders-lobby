@@ -178,6 +178,25 @@ test('a lost connection brings the player back, unless they surrendered', () => 
   assert.equal(frontend.get().rejoinWhenReady, false);
 });
 
+// A page of before an update of the site loads again only after the start of its match (App): the start lasts from the
+// ticket taken until the engine says that the match started, ended or failed.
+test('the start of a match lasts until the engine starts, ends or fails it', () => {
+  assert.equal(frontend.get().launching, false);
+  frontend.matchStarting(ticket(MATCH_1));
+  assert.equal(frontend.get().launching, true);
+  frontend.engineMatchStarted({ matchId: MATCH_1 });
+  assert.equal(frontend.get().launching, false);
+  frontend.matchStarting(ticket(MATCH_2));
+  // The end of the match before touches nothing of the start of the next.
+  frontend.matchEnded({ reason: 'normal', matchId: MATCH_1 });
+  assert.equal(frontend.get().launching, true);
+  frontend.matchEnded({ reason: 'connectionLost', matchId: MATCH_2 });
+  assert.equal(frontend.get().launching, false);
+  frontend.matchStarting(ticket(MATCH_1));
+  frontend.launchFailed();
+  assert.equal(frontend.get().launching, false);
+});
+
 // chat-line: Enter in the running match is a line over the game, which keeps the keys until it sends.
 test('Enter in the match opens the line over the game, without covering it', () => {
   frontend.matchStarting(ticket(MATCH_1));

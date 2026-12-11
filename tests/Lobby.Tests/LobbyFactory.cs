@@ -213,10 +213,12 @@ public class LobbyFactory : WebApplicationFactory<Program>
 
     /// <summary>
     /// A connection of a client that names its page and how it connects (HubQuery), not started yet: the test gives it its
-    /// handlers first, for the messages that come at once, as PlayingElsewhere.
+    /// handlers first, for the messages that come at once, as PlayingElsewhere. build: the script of the web lobby's build
+    /// that the page runs, as the pages of the site name it (SiteBuild).
     /// </summary>
-    public HubConnection Connection(string token, string page, string how = HubQuery.Open) =>
-        HubAt(token, $"{LobbyRoutes.Hub}?{HubQuery.Client}={Uri.EscapeDataString(page)}&{HubQuery.Connect}={how}");
+    public HubConnection Connection(string token, string page, string how = HubQuery.Open, string? build = null) =>
+        HubAt(token, $"{LobbyRoutes.Hub}?{HubQuery.Client}={Uri.EscapeDataString(page)}&{HubQuery.Connect}={how}"
+            + (build is null ? "" : $"&build={Uri.EscapeDataString(build)}"));
 
     private HubConnection HubAt(string token, string path) =>
         new HubConnectionBuilder()

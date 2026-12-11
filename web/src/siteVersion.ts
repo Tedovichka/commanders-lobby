@@ -2,7 +2,7 @@
 // protocol the game servers of after it may not take: its player would join a match that never sees them. The
 // hub of the lobby sends such a page away (SiteUpdated), and the page also looks at /app/index.html now and
 // then: when it names another build than the one this page runs, the page loads again (App), at once unless a
-// match runs.
+// match of the player runs, or starts on this page's own engine; then after it.
 
 const CHECK_EVERY_MS = 2 * 60 * 1000;
 

@@ -2,7 +2,7 @@ import { KeepGameBanner } from './KeepGame';
 import { useEffect, useRef, useState } from 'react';
 import type { GameTicket } from '../contracts';
 import { lobby } from '../lobby';
-import { engine, engineHotkeyScheme } from '../engine';
+import { engine, engineHotkeyScheme, onOwnEngine } from '../engine';
 import { customMaps, mapArt } from '../maps';
 import { useEngine, useLobby, useSecondTick, useSiteUpdated } from '../hooks';
 import { RELEASE_NAME } from '../release';
@@ -52,8 +52,10 @@ export function Shell() {
     if (!ticket)
       return;
     // A page of before an update of the site has an engine that the game servers may not take: it would join a
-    // match that never sees it. It loads again (App), and the player comes back to the match from the banner.
-    if (siteUpdated)
+    // match that never sees it. It loads again (App), and the player comes back to the match from the banner. A match
+    // on this page's own engine page, as one that the lobby of this build began during a deploy, it plays (onOwnEngine):
+    // loaded again now, the page would leave a match that starts, whose game server waits for nobody.
+    if (siteUpdated && !onOwnEngine(ticket))
       return;
     // The engine changes to the game of the match first (games.ts), and takes the ticket once it is up with it: with the
     // engine page of the match's build too, when that is another than the page's (ticketPin).
@@ -78,6 +80,7 @@ export function Shell() {
         await engine.startMatch(ticket, { ...clientSettings.matchOptions(), ...windowResolution(ratio) });
       } catch (error) {
         setLaunch(null);
+        frontend.launchFailed();
         throw error;
       }
     });

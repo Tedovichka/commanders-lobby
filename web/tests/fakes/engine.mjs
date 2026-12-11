@@ -11,5 +11,6 @@ export const engine = {
   onFrontend: null,
   onMatchEnded: null,
   onMatchStarted: null,
+  onMatchFailed: null,
 };
 export const nativeShell = null;

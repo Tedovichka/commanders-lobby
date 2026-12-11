@@ -220,6 +220,15 @@ export function ticketPin(ticket: GameTicket | null | undefined): EnginePin | un
   return { enginePath: ticket.enginePath ?? '', index: ticket.gameIndex ?? '', dataChecksum: ticket.dataChecksum ?? '' };
 }
 
+/**
+ * Whether a match runs on this page's own engine page (GameTicket.enginePath): one that a lobby of this page's build began,
+ * as in the seconds of a deploy between the new site and the lobby's restart. Its game server takes this page's engine
+ * also after the site was updated (siteVersion), so the page plays it, and loads again after it.
+ */
+export function onOwnEngine(ticket: GameTicket | null | undefined): boolean {
+  return !!ticket?.enginePath && ticket.enginePath === ENGINE_PATH;
+}
+
 /** The folder of an engine page, beside which the kit puts the native engine of its build. */
 function engineFolder(path: string): string {
   return new URL('.', new URL(path, location.href)).href;
@@ -451,6 +460,8 @@ export class Engine {
   onMatchEnded: ((detail: unknown) => void) | null = null;
   /** Called when the engine starts a match, with what the page says of it (its matchId among it). */
   onMatchStarted: ((detail: unknown) => void) | null = null;
+  /** Called when the engine did not take a match it was to start. */
+  onMatchFailed: (() => void) | null = null;
   /** The messages of the game to the lobby (frontend.ts). */
   onFrontend: ((kind: number, payload: Uint8Array) => void) | null = null;
   /** The Chat key of the fingers over the match was touched: true when the lobby opened its chat line itself. */
@@ -711,6 +722,7 @@ export class Engine {
       update();
       this.set({ error: describe((event as CustomEvent).detail) || t('Error.MatchNotStarted'), shown: false });
       api.pause?.();
+      this.onMatchFailed?.();
     });
     api.addEventListener('matchended', (event) => {
       update();
