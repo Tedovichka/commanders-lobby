@@ -41,7 +41,7 @@ public static partial class SiteCache
     /// <summary>Whether the file at this path never changes under its address; versioned: the request names a ?v=.</summary>
     public static bool ForGoodPath(string path, bool versioned) =>
         EnginePage().IsMatch(path) || path.StartsWith("/app/assets/", StringComparison.Ordinal)
-        || (versioned && path.StartsWith("/patch/", StringComparison.Ordinal)
+        || (versioned && (path.StartsWith("/patch/", StringComparison.Ordinal) || path.StartsWith("/tpatch/", StringComparison.Ordinal))
             && (path.EndsWith(".big", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ani", StringComparison.OrdinalIgnoreCase)))
         || ModArchive().IsMatch(path);
 

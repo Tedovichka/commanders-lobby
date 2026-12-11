@@ -64,7 +64,7 @@ export interface MapInfo {
 }
 
 /** The games of every lobby (GameIds): rooms and matches without a game play the default one. */
-export const GameIds = { Default: 'community-patch', ZeroHour: 'zh104' } as const;
+export const GameIds = { Default: 'community-patch', ZeroHour: 'zh104', TedovichkaPatch: 'tedovichka-patch' } as const;
 
 /** How a game gets into the browser (GameAvailability): with the site, from the player's folder, downloaded, or not yet. */
 export type GameStatus = 'builtin' | 'folder' | 'download' | 'soon';
@@ -109,7 +109,16 @@ export interface GameInfo {
   icon?: string;
 }
 
-export interface RoomSettings { startingCash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean }
+export interface RoomSettings { startingCash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean; vision: number }
+/** The starting cash of money that never runs out (RoomSettings.UnlimitedCash of the server). */
+export const UNLIMITED_CASH = -1;
+/** What the players see of the map (RoomVision of the server): the game's fog of war, or everything. */
+export const VISION_NORMAL = 0;
+export const VISION_ALL = 2;
+/** Whether settings may be rated: the game's fog of war and money that runs out, as RoomSettings.Ratable. */
+export function ratable(s: { startingCash: number; vision?: number }): boolean {
+  return (s.vision ?? VISION_NORMAL) === VISION_NORMAL && s.startingCash >= 0 && s.startingCash <= 100000;
+}
 
 export interface SlotInfo {
   index: number;

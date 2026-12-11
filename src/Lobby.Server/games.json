@@ -49,6 +49,30 @@
     "icon": "zh104.png"
   },
   {
+    "id": "tedovichka-patch",
+    "name": "Tedovichka Patch",
+    "tag": "Tedovichka Patch",
+    "short": "TP",
+    "tagline": "The Community Patch with handier controls",
+    "version": "1",
+    "byline": "by Tedovichka · Dec 2026",
+    "description": "The Community Patch with two more buttons: infantry boards the selected vehicles evenly, and a factory's queue locks to repeat.",
+    "status": "builtin",
+    "dataChecksum": "",
+    "index": "/tpatch/index.json",
+    "serverMod": "tpatch",
+    "year": 2026,
+    "authors": [
+      { "name": "Tedovichka", "role": "the patch", "url": "https://github.com/Tedovichka" },
+      { "name": "TheSuperHackers", "role": "the Community Patch under it", "url": "https://github.com/TheSuperHackers" }
+    ],
+    "links": [ { "label": "GitHub", "url": "https://github.com/Tedovichka/commanders-engine" } ],
+    "source": { "label": "The engine on GitHub", "url": "https://github.com/Tedovichka/commanders-engine" },
+    "needs": "Comes with the site: nothing to download.",
+    "colors": { "background": "#2A1C3D", "border": "#4A2F6B", "text": "#CDB9E6", "swatch": "#8B5BC9", "tile": "#3A2A52", "tileText": "#E7DCF7" },
+    "icon": "community-patch.png"
+  },
+  {
     "id": "contra",
     "name": "Contra X",
     "tag": "Contra X",

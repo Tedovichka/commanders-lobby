@@ -269,14 +269,14 @@ public sealed class RoomManager
         if (_catalog.FindRegion(request.Region) is null)
             throw new LobbyException("unknown_region", "There is no such region.");
         RoomSettings settings = request.Settings ?? new RoomSettings();
-        if (settings.StartingCash is < 0 or > 100000)
-            throw new LobbyException("invalid_settings", "Starting cash is 0 to 100000.");
+        if (settings.Invalid() is string wrong)
+            throw new LobbyException("invalid_settings", wrong);
         if (!Enum.IsDefined(request.Preset))
             throw new LobbyException("invalid_preset", "There is no such way to fill a room.");
         if (request.Preset == RoomPreset.TwoSides && map.Sides is null)
             throw new LobbyException("no_sides", "This map has no two halves for a battle of two sides.");
         // A battle of two sides is full of bots, and a match with bots is never rated; nor one of a game off the ladder.
-        if (request.Preset == RoomPreset.TwoSides || !game.Ladder)
+        if (request.Preset == RoomPreset.TwoSides || !game.Ladder || !settings.Ratable)
             settings = settings with { Rated = false };
 
         lock (_lock)
@@ -593,14 +593,14 @@ public sealed class RoomManager
     /// <summary>The host changes the settings of the match in the room: starting cash, superweapons, spectators. The players confirm again.</summary>
     public RoomInfo SetSettings(Guid userId, RoomSettings settings)
     {
-        if (settings.StartingCash is < 0 or > 100000)
-            throw new LobbyException("invalid_settings", "Starting cash is 0 to 100000.");
+        if (settings.Invalid() is string wrong)
+            throw new LobbyException("invalid_settings", wrong);
         lock (_lock)
         {
             Room room = RoomOfLocked(userId);
             if (room.HostId != userId)
                 throw new LobbyException("not_host", "Only the host changes the settings.");
-            if (settings.Rated && (room.Slots.Any(s => s.State == SlotState.Bot) || !room.Game.Ladder))
+            if (settings.Rated && (room.Slots.Any(s => s.State == SlotState.Bot) || !room.Game.Ladder || !settings.Ratable))
                 settings = settings with { Rated = false };
             if (room.Settings == settings)
                 return ToInfo(room);

@@ -75,7 +75,15 @@ public static class GameOptionsBuilder
             entries[p.Slot] = p.Bot is BotDifficulty bot ? Computer(bot, p.Color, (int)p.Army, p.StartPosition, p.Team) : Human(p.Login, p.Color, (int)p.Army, p.StartPosition, p.Team);
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"US=0;M=00{map.Path};MC=0;MS={map.Size};SD={seed};C=100;");
-        text.Append(CultureInfo.InvariantCulture, $"SR={(settings.LimitSuperweapons ? 1 : 0)};SC={settings.StartingCash};O=N;S=");
+        // Money that never runs out starts at a million (IM=1, Money::withdraw of the engine); the fog of war of the room (FW)
+        // goes only when it is not the game's own, so the options of a usual match stay as they were.
+        bool unlimited = settings.StartingCash == RoomSettings.UnlimitedCash;
+        text.Append(CultureInfo.InvariantCulture, $"SR={(settings.LimitSuperweapons ? 1 : 0)};SC={(unlimited ? 1000000 : settings.StartingCash)};O=N;");
+        if (settings.Vision != RoomVision.Normal)
+            text.Append(CultureInfo.InvariantCulture, $"FW={settings.Vision};");
+        if (unlimited)
+            text.Append("IM=1;");
+        text.Append("S=");
         foreach (string entry in entries)
             text.Append(entry).Append(':');
         text.Append(';');

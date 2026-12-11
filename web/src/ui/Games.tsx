@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { GameIds, MatchState, RoomPreset, SlotState, type GameInfo, type MapInfo, type MatchInfo, type RoomInfo } from '../contracts';
+import { GameIds, MatchState, RoomPreset, SlotState, ratable, VISION_NORMAL, type GameInfo, type MapInfo, type MatchInfo, type RoomInfo } from '../contracts';
 import { engine, nativeShell, shellGames } from '../engine';
 import { gameIcon, gameOf, gameSync, inBrowser, liveCounts, playable, runsHere, sizeText } from '../games';
 import { lobby } from '../lobby';
 import { useEngine, useLobby, useWatch } from '../hooks';
-import { cashOptions, count, f, locale, number, spectatorsText, t } from '../text';
+import { cashOptions, cashText, count, f, locale, spectatorsText, t, visionOptions } from '../text';
 import { modStore, modSupport } from '../modStore';
 import { watchClick, watchVerdict } from '../watchRule';
 import { GamePicker, type PickerGame } from './GamePicker';
@@ -324,7 +324,7 @@ function SelectedRoom({ room, onAbout, onClose }: { room: RoomInfo | null; onAbo
         </div>
       </div>
       <span className="faint">
-        {f('Games.SelectedSettings', number(s.startingCash), s.limitSuperweapons ? t('Common.Limited') : t('Common.Unlimited'), spectatorsText(s))}
+        {f('Games.SelectedSettings', cashText(s.startingCash), s.limitSuperweapons ? t('Common.Limited') : t('Common.Unlimited'), spectatorsText(s))}
       </span>
       <div className="grow scroll stack" style={{ gap: 8 }}>
         <span className="label">{t('Games.InRoom')}</span>
@@ -391,6 +391,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
   const mapButton = useRef<HTMLButtonElement>(null);
   const [password, setPassword] = useState('');
   const [cash, setCash] = useState(typeof kept.cash === 'number' && cashOptions.includes(kept.cash) ? kept.cash : 10000);
+  const [vision, setVision] = useState(VISION_NORMAL);
   const [rated, setRated] = useState(kept.rated ?? true);
   const counts = liveCounts(view);
   const games = playable(view.games);
@@ -421,7 +422,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
     keepRoom({ cash, limitSuperweapons, allowSpectators, spectatorDelay, rated, maps: { ...(kept.maps ?? {}), [game]: mapId } });
     const make = () => lobby.createRoom({
       name: name.trim(), mapId, region, password: password || null,
-      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, rated: rated && info.ladder },
+      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, vision, rated: rated && info.ladder && ratable({ startingCash: cash, vision }) },
       preset: RoomPreset.None,
       game: view.games.length ? game : null,
     });
@@ -431,7 +432,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
     }
     const room = await lobby.run(() => lobby.createRoom({
       name: name.trim(), mapId, region, password: password || null,
-      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, rated: rated && info.ladder },
+      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, vision, rated: rated && info.ladder && ratable({ startingCash: cash, vision }) },
       preset: RoomPreset.None,
       game: view.games.length ? game : null,
     }));
@@ -466,10 +467,15 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
         </div>
         <div className="stack" style={{ gap: 8 }}>
           <span className="label">{t('Games.StartingCash')}</span>
-          <Segmented label={t('Games.StartingCash')} value={cash} onChange={setCash} options={cashOptions.map((c) => ({ value: c, label: number(c) }))} />
+          <Segmented label={t('Games.StartingCash')} value={cash} onChange={setCash} options={cashOptions.map((c) => ({ value: c, label: cashText(c) }))} />
         </div>
-        <label className={'check' + (info.ladder ? '' : ' disabled')}>
-          <input type="checkbox" checked={rated && info.ladder} disabled={!info.ladder} onChange={(e) => setRated(e.target.checked)} />{t('Room.RatedGame')}
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="label">{t('Games.Vision')}</span>
+          <Segmented label={t('Games.Vision')} value={vision} onChange={setVision} options={visionOptions()} />
+        </div>
+        <label className={'check' + (info.ladder && ratable({ startingCash: cash, vision }) ? '' : ' disabled')}>
+          <input type="checkbox" checked={rated && info.ladder && ratable({ startingCash: cash, vision })} disabled={!info.ladder || !ratable({ startingCash: cash, vision })}
+            onChange={(e) => setRated(e.target.checked)} />{t('Room.RatedGame')}
         </label>
         {!info.ladder && ladder && <span className="faint" style={{ fontSize: 13, marginTop: -8 }}>{f('Games.RatedLadderOnly', ladder.name)}</span>}
         <label className="check"><input type="checkbox" checked={limitSuperweapons} onChange={(e) => setLimitSuperweapons(e.target.checked)} />{t('Games.LimitSuperweapons')}</label>

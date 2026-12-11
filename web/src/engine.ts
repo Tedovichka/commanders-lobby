@@ -284,11 +284,11 @@ export function engineControlBar(game: EngineGame = engineGame): string {
 
 /**
  * The hotkey scheme that an engine of this game runs with (clientSettings.ts HOTKEY_SCHEMES): the player's for the
- * Community Patch and Zero Hour 1.04, whose texts its letters are made for, and the game's own keys (0) for a mod, whose
- * texts are its own.
+ * Community Patch, the Tedovichka Patch over it and Zero Hour 1.04, whose texts its letters are made for, and the game's
+ * own keys (0) for a mod, whose texts are its own.
  */
 export function engineHotkeyScheme(scheme: number, game: EngineGame = engineGame): number {
-  return !game.mod && (game.id === GameIds.Default || game.id === GameIds.ZeroHour) ? scheme : 0;
+  return !game.mod && (game.id === GameIds.Default || game.id === GameIds.TedovichkaPatch || game.id === GameIds.ZeroHour) ? scheme : 0;
 }
 
 /** The address of the engine page: embedded, with this lobby for the tunnel and the archives of its game, if any. */

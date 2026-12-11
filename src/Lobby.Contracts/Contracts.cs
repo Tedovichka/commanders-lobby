@@ -197,8 +197,41 @@ public sealed record GameInfo(
 
 /// <param name="AllowSpectators">Others may watch the game.</param>
 /// <param name="SpectatorDelay">Spectators see the game some time late, so they cannot help the players.</param>
+/// <param name="StartingCash">The money of each player at the start, 0 to 250000; UnlimitedCash for money that never runs out.</param>
 /// <param name="Rated">The match moves the ratings; only between people, never with a bot in the room.</param>
-public sealed record RoomSettings(int StartingCash = 10000, bool LimitSuperweapons = false, bool AllowSpectators = true, bool SpectatorDelay = true, bool Rated = true);
+/// <param name="Vision">What the players see of the map: RoomVision.</param>
+public sealed record RoomSettings(int StartingCash = 10000, bool LimitSuperweapons = false, bool AllowSpectators = true, bool SpectatorDelay = true, bool Rated = true,
+    int Vision = RoomVision.Normal)
+{
+    /// <summary>The starting cash of money that never runs out.</summary>
+    public const int UnlimitedCash = -1;
+
+    /// <summary>The most starting cash a room may give.</summary>
+    public const int MostCash = 250000;
+
+    /// <summary>The most starting cash of a rated match: more, and money that never runs out, are for unrated ones.</summary>
+    public const int MostRatedCash = 100000;
+
+    /// <summary>Whether these settings may be rated at all: the fog of war of the game and money that runs out.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Ratable => Vision == RoomVision.Normal && StartingCash is >= 0 and <= MostRatedCash;
+
+    /// <summary>Why the settings are wrong, or null.</summary>
+    public string? Invalid() =>
+        StartingCash != UnlimitedCash && StartingCash is < 0 or > MostCash ? $"Starting cash is 0 to {MostCash}, or unlimited."
+        : Vision is not (RoomVision.Normal or RoomVision.All) ? "There is no such fog of war."
+        : null;
+}
+
+/// <summary>What the players of a room see of the map (key FW of the options of the game).</summary>
+public static class RoomVision
+{
+    /// <summary>The fog of war and the shroud of the game.</summary>
+    public const int Normal = 0;
+    /// <summary>Everything on the map, as a spectator sees it. (1, the map explored with its fog of war, the engine knows,
+    /// and rooms do not offer.)</summary>
+    public const int All = 2;
+}
 
 /// <param name="Locked">The map's own bot (MapInfo.Bot): its army, team and start are the map's, and it stays.</param>
 public sealed record SlotInfo(

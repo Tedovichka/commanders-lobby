@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Army, BotDifficulty, Channels, isCustom, isTaken, SlotState, type MapInfo, type RoomInfo, type RoomSettings, type SlotChange, type SlotInfo } from '../contracts';
+import { Army, BotDifficulty, Channels, isCustom, isTaken, ratable, SlotState, type MapInfo, type RoomInfo, type RoomSettings, type SlotChange, type SlotInfo } from '../contracts';
 import { checkThisBrowser } from '../checks';
 import { engine, nativeShell } from '../engine';
 import { gameOf, gameSync, sizeText } from '../games';
@@ -8,7 +8,7 @@ import { lobby } from '../lobby';
 import { removableBots, slotControls } from '../mapBot';
 import { customMaps } from '../maps';
 import { useEngine, useGameFailure, useLobby, usePhone } from '../hooks';
-import { armiesOf, armyName, botName, cashOptions, colorName, colorOf, f, number, problemText, spectatorsText, t } from '../text';
+import { armiesOf, armyName, botName, cashOptions, cashOrder, cashText, colorName, colorOf, f, problemText, spectatorsText, t, visionOptions, visionText } from '../text';
 import { ChatInput, ChatLines } from './Chat';
 import { GameTag } from './GameTag';
 import { recentMaps, sortedMaps } from './Games';
@@ -396,12 +396,16 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
           <div className="setting-row" style={{ marginBottom: 4 }}>
             <span className="muted">{t('Room.StartingCash')}</span>
             <Segmented label={t('Room.StartingCash')} value={s.startingCash} onChange={(cash) => set({ startingCash: cash })}
-              options={[...new Set([...cashOptions, s.startingCash])].sort((a, b) => a - b).map((c) => ({ value: c, label: number(c) }))} />
+              options={[...new Set([...cashOptions, s.startingCash])].sort(cashOrder).map((c) => ({ value: c, label: cashText(c) }))} />
+          </div>
+          <div className="setting-row" style={{ marginBottom: 4 }}>
+            <span className="muted">{t('Room.Vision')}</span>
+            <Segmented label={t('Room.Vision')} value={s.vision ?? 0} onChange={(vision) => set({ vision })} options={visionOptions()} />
           </div>
           <div className="checks-2">
-            <label className={'check' + (hasBots || offLadder ? ' disabled' : '')}
+            <label className={'check' + (hasBots || offLadder || !ratable(s) ? ' disabled' : '')}
               title={offLadder && ladder ? f('Games.RatedLadderOnly', ladder.name) : t('Room.RatedBots')}>
-              <input type="checkbox" checked={s.rated && !hasBots && !offLadder} disabled={hasBots || offLadder} onChange={(e) => set({ rated: e.target.checked })} />{t('Room.Rated')}
+              <input type="checkbox" checked={s.rated && !hasBots && !offLadder && ratable(s)} disabled={hasBots || offLadder || !ratable(s)} onChange={(e) => set({ rated: e.target.checked })} />{t('Room.Rated')}
             </label>
             <label className="check"><input type="checkbox" checked={s.limitSuperweapons} onChange={(e) => set({ limitSuperweapons: e.target.checked })} />{t('Games.LimitSuperweapons')}</label>
             <label className="check"><input type="checkbox" checked={s.allowSpectators} onChange={(e) => set({ allowSpectators: e.target.checked })} />{t('Room.Spectators')}</label>
@@ -413,7 +417,8 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
         </div>
       ) : (
         <div className="stack" style={{ gap: 10 }}>
-          <div className="setting-row"><span className="muted">{t('Room.StartingCash')}</span><span>{number(s.startingCash)}</span></div>
+          <div className="setting-row"><span className="muted">{t('Room.StartingCash')}</span><span>{cashText(s.startingCash)}</span></div>
+          <div className="setting-row"><span className="muted">{t('Room.Vision')}</span><span>{visionText(s.vision)}</span></div>
           <div className="setting-row"><span className="muted">{t('Room.Superweapons')}</span><span>{s.limitSuperweapons ? t('Common.Limited') : t('Common.Unlimited')}</span></div>
           <div className="setting-row"><span className="muted">{t('Room.Spectators')}</span><span>{spectatorsText(s)}</span></div>
           <div className="setting-row"><span className="muted">{t('Room.Rated')}</span>

@@ -2,7 +2,7 @@
 // key a language lacks shows in English. The language is the one chosen in the settings or on the site, which share
 // it (localStorage "commanders.language"), else the first of the browser's that there is, else English.
 import { strings } from './strings';
-import { Army, BotDifficulty, type GameInfo, type RoomSettings } from './contracts';
+import { Army, BotDifficulty, type GameInfo, type RoomSettings, UNLIMITED_CASH, VISION_ALL, VISION_NORMAL } from './contracts';
 
 export interface Language { code: string; name: string; flag: string; rtl?: boolean }
 
@@ -235,7 +235,31 @@ export function spectatorsText(settings: RoomSettings): string {
   return !settings.allowSpectators ? t('Common.SpectatorsOff') : settings.spectatorDelay ? t('Common.SpectatorsLate') : t('Common.SpectatorsLive');
 }
 
-export const cashOptions = [5000, 10000, 20000, 50000];
+export const cashOptions = [5000, 10000, 20000, 50000, 250000, UNLIMITED_CASH];
+
+/** The starting cash as the settings show it, short to fit their buttons: 5K, 250K; money that never runs out is ∞. */
+export function cashText(cash: number): string {
+  if (cash === UNLIMITED_CASH)
+    return '∞';
+  return cash >= 1000 && cash % 1000 === 0 ? `${cash / 1000}K` : number(cash);
+}
+
+/** Starting cash in the order the settings show it, the unlimited last. */
+export function cashOrder(a: number, b: number): number {
+  return (a === UNLIMITED_CASH ? Infinity : a) - (b === UNLIMITED_CASH ? Infinity : b);
+}
+
+/** The choices of the fog of war of a room, as the settings show them. */
+export function visionOptions(): { value: number; label: string }[] {
+  return [
+    { value: VISION_NORMAL, label: t('Room.VisionNormal') },
+    { value: VISION_ALL, label: t('Room.VisionAll') },
+  ];
+}
+
+export function visionText(vision: number | undefined): string {
+  return vision === VISION_ALL ? t('Room.VisionAll') : t('Room.VisionNormal');
+}
 
 /**
  * The text of an error of the lobby by its code, in the language shown, or the message it came with. A text with values
