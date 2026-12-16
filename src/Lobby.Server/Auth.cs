@@ -225,6 +225,8 @@ public sealed class SessionService
         string token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         DateTime now = _time.GetUtcNow().UtcDateTime;
         DateTime expires = now.AddDays(remember ? _options.SessionDays : 1);
+        // The sessions of the account that ran out go: nothing reads them again, and each sign-in would add one for good.
+        await _db.Sessions.Where(s => s.UserId == user.Id && s.ExpiresAt <= now).ExecuteDeleteAsync();
         _db.Sessions.Add(new SessionRecord { Id = Guid.NewGuid(), UserId = user.Id, TokenHash = HashToken(token), CreatedAt = now, ExpiresAt = expires });
         await _db.SaveChangesAsync();
         return new AuthResponse(token, new DateTimeOffset(expires, TimeSpan.Zero), user.ToProfile());

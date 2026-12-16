@@ -135,6 +135,8 @@ Settings
   PUBLIC_HOST   with GAME_TUNNEL=0: the address or the name that clients send their games to, by
                 default this machine's address in its network
   LOBBY_PORT    the port of the lobby, 5080 by default
+  LOBBY_LISTEN  the address the lobby port listens on, every one by default; 127.0.0.1 for a lobby that
+                only the tunnel of Cloudflare on this machine reaches
   REGION_NAME   the name of the server region in the client, Home by default
   LOBBY_DATA    where the database and the folders of the games stay, data/ by default
   Give them to run-lobby.sh or to install-service.sh, which keeps them for the service. The settings

@@ -4,7 +4,7 @@
 #   ./install-service.sh           installs and starts it
 #   ./install-service.sh --boot    also starts it when the machine boots, before anyone logs in
 #   ./install-service.sh --remove  stops and removes it
-# GAME_DIR, PUBLIC_HOST, LOBBY_PORT, REGION_NAME, LOCAL_GAMES, MAX_GAMES and COUNTRY given here go
+# GAME_DIR, PUBLIC_HOST, LOBBY_PORT, LOBBY_LISTEN, REGION_NAME, LOCAL_GAMES, MAX_GAMES and COUNTRY given here go
 # into the service, as run-lobby.sh takes them. Its output: journalctl --user -u commanders-lobby -f
 # With CLOUDFLARE_TUNNEL_TOKEN, the token of a tunnel of Cloudflare, it also runs cloudflared as a
 # service, which brings the requests to the name of the server from Cloudflare to the lobby:
@@ -31,7 +31,7 @@ else
 	UNIT="commanders-lobby.service"
 	SCRIPT="run-lobby.sh"
 	DESCRIPTION="Commanders Online lobby and game servers"
-	SETTINGS="GAME_DIR PUBLIC_HOST LOBBY_PORT REGION_NAME LOBBY_DATA LOCAL_GAMES MAX_GAMES COUNTRY GAME_HOST"
+	SETTINGS="GAME_DIR PUBLIC_HOST LOBBY_PORT LOBBY_LISTEN REGION_NAME LOBBY_DATA LOCAL_GAMES MAX_GAMES COUNTRY GAME_HOST"
 fi
 TUNNEL_UNIT="commanders-tunnel.service"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"

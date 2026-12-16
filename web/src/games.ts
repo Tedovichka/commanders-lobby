@@ -3,6 +3,7 @@
 import { GameIds, SlotState, type GameInfo } from './contracts';
 import { engine, ENGINE_PATH, nativeShell, shellGames, ticketPin } from './engine';
 import { lobby, type LobbyView } from './lobby';
+import { siteArchive, type ArchiveFile } from './mapArt';
 import { mapArt } from './maps';
 import { modStore } from './modStore';
 import { decimal, f, t } from './text';
@@ -256,12 +257,16 @@ class GameSync {
       this.looked.add(mod.id);
       void modStore.look(mod);
     }
-    // A mod kept in the game folder: the pictures of its own maps come from its archives.
-    for (const mod of view.games.filter((g) => g.status === 'download' && modStore.state(g.id).status === 'ready' && !nativeShell
-      && !this.pictured.has(g.id))) {
+    // The pictures of a mod's own maps come from its archives: those kept in the game folder; in the native client, whose
+    // shell keeps them where the page cannot read them, the site's copies of the same archives, read in parts.
+    for (const mod of view.games.filter((g) => g.status === 'download' && g.index && !this.pictured.has(g.id)
+      && (nativeShell ? shellGames : modStore.state(g.id).status === 'ready'))) {
       this.pictured.add(mod.id);
-      void modStore.files(mod).then((files) => mapArt.useModArchives(mod.id, files.filter((f) => /\.big$/i.test(f.name))),
-        () => this.pictured.delete(mod.id));
+      const archives: Promise<ArchiveFile[]> = nativeShell
+        ? modStore.index(mod).then((index) => index.archives.filter((a) => /\.big$/i.test(a.name))
+          .map((a) => siteArchive(new URL(a.url, new URL(mod.index, location.href)).href, a.size)))
+        : modStore.files(mod).then((files) => files.filter((f) => /\.big$/i.test(f.name)));
+      void archives.then((list) => mapArt.useModArchives(mod.id, list), () => this.pictured.delete(mod.id));
     }
 
     this.followWatch();

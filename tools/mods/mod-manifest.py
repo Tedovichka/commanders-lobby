@@ -1,6 +1,7 @@
 """The manifest of a mod built for the kits, and the catalog of its maps for the lobby:
 
     mod-manifest.py <source.json> <folder of the merged archives> [<readme>] [<labels summary>]
+    mod-manifest.py --maps <version folder>     # maps-<id>.json again from the archives and mod.json there, alone
 
 writes into the folder:
     mod.json          id, version, data checksum, base, files to hide, archives (size, SHA-256 and the piece hash of
@@ -15,9 +16,11 @@ source.json describes the mod: id, version, title, release, dataChecksum, base, 
 (tools/mods/contra/source.json). The armies come from the mod's Data\\INI\\PlayerTemplate.ini (an army's index is its
 place in the file, as the engine counts the templates, and the mod's Default\\PlayerTemplate.ini defines none), named
 by the mod's string table (its Data\\Generals.str, else its Data\\English\\generals.csf, as the engine reads them). The maps are those of Maps\\MapCache.ini marked multiplayer whose .map is in the archives:
-size from the archive, players from the cache, the title from the cache's nameLookupTag. The readme gives the credits:
-the "Credits" section of Contra's Readme_Contra.txt, a heading per role and a "-Name" per line. The labels summary is
-the one line that labels.py prints on stderr.
+size from the archive, players from the cache, the title from the cache's nameLookupTag, the field (the playable
+area in cells, which the choice of a map filters by size and shows) from the .map itself, as map_facts.py writes it
+for Zero Hour's maps. --maps writes the maps file of a version folder built before, the rest of it as it is. The
+readme gives the credits: the "Credits" section of Contra's Readme_Contra.txt, a heading per role and a "-Name" per
+line. The labels summary is the one line that labels.py prints on stderr.
 """
 import hashlib
 import json
@@ -26,8 +29,10 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "maps"))
 from bigtool import entries, key  # noqa: E402
 from labels import csf_table, str_labels, str_table  # noqa: E402
+from map_facts import field_of  # noqa: E402
 
 PIECE = 16 * 1024 * 1024
 
@@ -149,6 +154,10 @@ def maps(files, strings, mod_id):
         title = map_strings.get(tag.lower()) or strings.get(tag.lower()) or ""
         item = {"id": f"{mod_id}-{slug}", "name": folder, "path": "maps/" + folder.lower(), "size": size,
                 "maxPlayers": int(c.get("numPlayers", "0"))}
+        try:
+            item["field"] = field_of(read(files, k))
+        except Exception as e:  # a map the reader does not take keeps no field: no size in the choice
+            problems.append(f"{folder}: no field ({e})")
         if title:
             item["title"] = title
         item["preview"] = f"maps\\{parts[1]}\\{parts[1]}.tga" in files
@@ -179,7 +188,45 @@ def write_config(folder, source):
         f.write("\n".join(lines) + "\n")
 
 
+def string_table(files):
+    """The table the engine reads, label -> text, and what mod.json says of it: the mod's Data\\Generals.str (Contra),
+    else its Data\\English\\generals.csf (the Redux mods)."""
+    if "data\\generals.str" in files:
+        str_bytes = read(files, "data\\generals.str")
+        return parse_str(str_bytes), {"file": "Data\\Generals.str", "lineEnds": "CRLF" if b"\r\n" in str_bytes else "LF",
+                                      "labels": len(str_labels(str_bytes))}
+    strings = csf_table(read(files, "data\\english\\generals.csf"))
+    return strings, {"file": "Data\\English\\generals.csf", "labels": len(strings)}
+
+
+def write_maps(folder, map_list, mod_id):
+    maps_file = f"maps-{mod_id}.json"
+    with open(os.path.join(folder, maps_file), "w") as f:
+        json.dump(map_list, f, indent=2)
+        f.write("\n")
+    return maps_file
+
+
+def maps_only(folder):
+    """maps-<id>.json of a version folder built before, from its archives and its mod.json; nothing else changes."""
+    manifest = json.load(open(os.path.join(folder, "mod.json")))
+    mod_id = manifest["id"]
+    files = archive_files(folder)
+    strings, _ = string_table(files)
+    map_list, problems = maps(files, strings, mod_id)
+    if manifest.get("maps") != len(map_list):
+        sys.exit(f"{folder}: {len(map_list)} maps now, {manifest.get('maps')} in mod.json: not this build's archives")
+    maps_file = write_maps(folder, map_list, mod_id)
+    print(f"{maps_file}: {mod_id} {manifest['version']}, {len(map_list)} maps, "
+          f"{sum(1 for m in map_list if 'field' in m)} with a field")
+    for p in problems:
+        print("map: " + p)
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--maps":
+        maps_only(sys.argv[2])
+        return
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     source = json.load(open(sys.argv[1]))
@@ -188,24 +235,14 @@ def main():
     labels_line = open(sys.argv[4]).read().strip() if len(sys.argv) > 4 else ""
     mod_id = source["id"]
     files = archive_files(folder)
-    # The table the engine reads: the mod's Data\\Generals.str (Contra), else its Data\\English\\generals.csf (the Redux mods).
-    if "data\\generals.str" in files:
-        str_bytes = read(files, "data\\generals.str")
-        strings = parse_str(str_bytes)
-        table = {"file": "Data\\Generals.str", "lineEnds": "CRLF" if b"\r\n" in str_bytes else "LF", "labels": len(str_labels(str_bytes))}
-    else:
-        strings = csf_table(read(files, "data\\english\\generals.csf"))
-        table = {"file": "Data\\English\\generals.csf", "labels": len(strings)}
+    strings, table = string_table(files)
     archives = []
     for name in sorted(n for n in os.listdir(folder) if n.lower().endswith(".big")):
         path = os.path.join(folder, name)
         sha, piece = hashes(path)
         archives.append({"name": name, "size": os.path.getsize(path), "sha256": sha, "hash": piece})
     map_list, problems = maps(files, strings, mod_id)
-    maps_file = f"maps-{mod_id}.json"
-    with open(os.path.join(folder, maps_file), "w") as f:
-        json.dump(map_list, f, indent=2)
-        f.write("\n")
+    maps_file = write_maps(folder, map_list, mod_id)
     manifest = {
         "id": mod_id,
         "version": source["version"],

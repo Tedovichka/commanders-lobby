@@ -1,6 +1,6 @@
 // The pictures of the maps and their starts, as MapArt of the desktop client makes them: the maps of
 // the game from MapsZH.big of the folder that the player gave the engine (its mapcache.ini and the
-// .tga of each map), the custom maps from their files of the lobby.
+// .tga of each map), the custom maps from their files of the lobby, the maps of a mod from its archives.
 import { isCustom, type MapInfo } from './contracts';
 
 export interface Point { x: number; y: number }
@@ -24,8 +24,16 @@ export interface MapSource {
   customFile(map: MapInfo, name: string): Promise<ArrayBuffer | null>;
 }
 
+/**
+ * An archive that the pictures read parts of, as a Blob (a file of the game folder) or the site's copy of a mod's archive
+ * (siteArchive): slice then arrayBuffer, as of a Blob.
+ */
+export interface ArchiveFile {
+  slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> };
+}
+
 interface Official {
-  archive: Blob;
+  archive: ArchiveFile;
   files: Map<string, { offset: number; size: number }>;
   layouts: Map<string, { folder: string; layout: Layout }>;
 }
@@ -33,8 +41,11 @@ interface Official {
 export class MapArt {
   private readonly pictures = new Map<string, Promise<MapPicture | null>>();
   private official: Promise<Official | null> | null = null;
-  /** The archives of the mods kept in the game folder, for the maps of their own (MapInfo.games), by game. */
-  private readonly mods = new Map<string, Promise<Official[]>>();
+  /**
+   * The archives of the mods for the maps of their own (MapInfo.games), by game: those kept in the game folder, or the
+   * site's in the native client. Read once a map of the mod needs them.
+   */
+  private readonly mods = new Map<string, { archives: ArchiveFile[]; read: Promise<Official[]> | null }>();
   private readonly source: MapSource;
 
   constructor(source: MapSource) {
@@ -89,14 +100,31 @@ export class MapArt {
     this.official = null;
   }
 
-  /** The archives of a mod kept in the game folder: its maps, its MapCache.ini and their pictures come from them. */
-  useModArchives(game: string, archives: Blob[]) {
+  /** The archives of a mod: its maps, its MapCache.ini and their pictures come from them. */
+  useModArchives(game: string, archives: ArchiveFile[]) {
     if (this.mods.has(game))
       return;
-    this.mods.set(game, Promise.all(archives.map((archive) => readOfficial(archive).catch(() => null)))
-      .then((list) => list.filter((o): o is Official => o !== null)));
+    this.mods.set(game, { archives, read: null });
     // The pictures of its maps made before, from nothing or from Zero Hour's maps of the same names, are made again.
     this.pictures.clear();
+    this.thumbs.clear();
+  }
+
+  /** The archives of a mod as read, once; none could be read (the site out of reach): tried again for the next map. */
+  private modArchives(game: string): Promise<Official[]> | undefined {
+    const mod = this.mods.get(game);
+    if (!mod)
+      return undefined;
+    if (!mod.read) {
+      const read = Promise.all(mod.archives.map((archive) => readOfficial(archive).catch(() => null)))
+        .then((list) => list.filter((o): o is Official => o !== null));
+      mod.read = read;
+      void read.then((list) => {
+        if (list.length === 0 && mod.read === read)
+          mod.read = null;
+      });
+    }
+    return mod.read;
   }
 
   // ------------------------------------------------------------------------------------------
@@ -104,7 +132,7 @@ export class MapArt {
 
   private async loadOfficial(map: MapInfo, vanilla = false): Promise<MapPicture | null> {
     // A map of a mod: from its archives where they are kept, else as Zero Hour's map of the same name, if any.
-    const mod = map.games?.length && !vanilla ? this.mods.get(map.games[0]) : undefined;
+    const mod = map.games?.length && !vanilla ? this.modArchives(map.games[0]) : undefined;
     const archives = mod ? await mod : [await this.loadArchive()].filter((o): o is Official => o !== null);
     const layouts = new Map(archives.flatMap((o) => [...o.layouts]));
     // Its folder: by its id; for a map of a mod (<game>-<folder>), which shows its title, by the rest of its id before its
@@ -156,8 +184,31 @@ export class MapArt {
 // --------------------------------------------------------------------------------------------
 // Reading
 
+/**
+ * The site's copy of an archive, read in parts with HTTP ranges: its index, MapCache.ini and the pictures that are needed,
+ * not its hundreds of megabytes. A part that comes as anything but a range (206), as the whole file, is not read.
+ */
+export function siteArchive(url: string, size: number): ArchiveFile {
+  return {
+    slice: (start, end) => ({
+      arrayBuffer: async () => {
+        const last = Math.min(end, size) - 1;
+        if (last < start)
+          return new ArrayBuffer(0);
+        const abort = new AbortController();
+        const response = await fetch(url, { headers: { Range: `bytes=${start}-${last}` }, signal: abort.signal });
+        if (response.status !== 206) {
+          abort.abort();
+          throw new Error(`${url}: ${response.status} for bytes ${start}-${last}`);
+        }
+        return response.arrayBuffer();
+      },
+    }),
+  };
+}
+
 /** The maps of an archive: its files, and the layouts of its MapCache.ini by the name of their folder. */
-async function readOfficial(archive: Blob): Promise<Official> {
+async function readOfficial(archive: ArchiveFile): Promise<Official> {
   const files = await readArchiveIndex(archive);
   const layouts = new Map<string, { folder: string; layout: Layout }>();
   const cache = files.get('maps\\mapcache.ini');
@@ -181,7 +232,7 @@ function latin1(bytes: Uint8Array): string {
   return text;
 }
 
-async function readArchiveIndex(archive: Blob): Promise<Map<string, { offset: number; size: number }>> {
+async function readArchiveIndex(archive: ArchiveFile): Promise<Map<string, { offset: number; size: number }>> {
   const header = new DataView(await archive.slice(0, 16).arrayBuffer());
   if (header.byteLength < 16 || header.getUint8(0) !== 0x42 || header.getUint8(1) !== 0x49 || header.getUint8(2) !== 0x47)
     throw new Error('not a BIG archive');

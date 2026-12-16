@@ -4,7 +4,8 @@
     python3 map_facts.py <custom maps folder> <Zero Hour folder> <maps.json> --check    # only says where it differs
 
 - "field": the width and height of the map's playable area in cells, its first border (HeightMapData), from the
-  map itself: a custom one in its folder, one of the game in MapsZH.big. A map found in neither (a mod's) gets none.
+  map itself: a custom one in its folder, one of the game in MapsZH.big. A map found in neither (a mod's) gets none
+  here: tools/mods/mod-manifest.py writes a mod's into its maps-<id>.json.
 - "kind": the section of the choice, for the maps whose kind the lobby does not see by itself (Catalog: a map of the
   game is official, one with a bot of its own is defense, one with two sides ours, any other custom one community).
   KINDS names them: the maps played together against an enemy that the map's own scripts lead (a player of the

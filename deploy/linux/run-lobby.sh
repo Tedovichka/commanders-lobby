@@ -54,6 +54,8 @@ if [ ! -s "$DATA/node-key" ]; then
 	(umask 077 && head -c 24 /dev/urandom | base64 | tr -d '/+=\n' > "$DATA/node-key")
 fi
 export Lobby__NodeKeyFile="$DATA/node-key"
+# The game servers see nothing of data/ (the key, the certificate, the database, the reports), but for their games.
+export GAME_PRIVATE="$DATA"
 unset NODE_KEY CLOUDFLARE_TUNNEL_TOKEN
 export Lobby__Build="$(kit_build "$HERE")"
 [ "$LOCAL_GAMES" = 0 ] && export Lobby__GameServer__Local=false
@@ -79,7 +81,9 @@ export Lobby__Regions__0__Id="home"
 export Lobby__Regions__0__Name="${REGION_NAME:-Home}"
 export Lobby__Regions__0__PublicHost="$ADDRESS"
 export Lobby__Regions__0__PingHost="$ADDRESS"
-export Urls="http://0.0.0.0:$PORT"
+# LOBBY_LISTEN: the address the lobby port listens on, every one by default. A lobby that only the tunnel of Cloudflare on
+# this machine reaches takes 127.0.0.1: then nothing else comes to it past the tunnel, whatever the firewall lets in.
+export Urls="http://${LOBBY_LISTEN:-0.0.0.0}:$PORT"
 # The direct way of the tunnels of the games past the proxy or the tunnel in front of the lobby, as
 # Cloudflare: DIRECT_PORT at DIRECT_HOST, the address of this machine that players and nodes reach, at
 # DIRECT_PUBLIC_PORT when the machine redirects another port to it, as 443 to 8443 for a user service.

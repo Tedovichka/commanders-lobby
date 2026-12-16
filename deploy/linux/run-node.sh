@@ -57,6 +57,8 @@ export GAME_DIR
 
 export Node__LobbyUrl="${LOBBY_URL:-https://play.commanders-online.net}"
 export Node__KeyFile="$DATA/node-key"
+# The game servers see nothing of data/, the key in it and the games of the other color, but for their own games.
+export GAME_PRIVATE="$DATA"
 if [ -n "$COLOR" ]; then
 	# The ports of the node, Node__FirstPort to Node__LastPort (8200 to 8299 by default), in two halves.
 	FIRST="${Node__FirstPort:-8200}"

@@ -67,9 +67,25 @@ sandbox() {
 	while IFS= read -r path; do
 		[ -n "$path" ] && [ -d "$GAME_DIR/$path" ] && hidden+=(--tmpfs "$GAME_DIR/$path")
 	done <<< "${GAME_HIDE:-}"
+	# The private folders of the service that starts the game server (GAME_PRIVATE, one on each line: its data folder,
+	# with the key of the nodes, the certificate and the database) are empty in the sandbox, also where they lie outside
+	# the home folder, as /srv for a node. The folders the game server writes, which may lie inside one, come back on top.
+	# A folder under the home folder is hidden with it already; one that holds the kit or the game is left as it is.
+	local private=() inside
+	while IFS= read -r path; do
+		[ -n "$path" ] && [ -d "$path" ] || continue
+		path="$(cd "$path" && pwd -P)"
+		case "$path/" in "$HOME"/*) continue ;; esac
+		inside=0
+		for folder in "$HERE" "$GAME_DIR" ${MOD_DIR:+"$MOD_DIR"}; do
+			case "$folder/" in "$path"/*) inside=1 ;; esac
+		done
+		[ "$inside" = 0 ] && private+=(--tmpfs "$path")
+	done <<< "${GAME_PRIVATE:-}"
 	SANDBOX=(bwrap --new-session --unshare-user --unshare-ipc --unshare-uts --unshare-cgroup-try
 		--ro-bind / / --dev /dev --proc /proc "${temporary[@]}" --tmpfs "$HOME"
-		--ro-bind "$HERE" "$HERE" --ro-bind "$GAME_DIR" "$GAME_DIR" ${hidden[@]+"${hidden[@]}"} ${mod[@]+"${mod[@]}"} "${binds[@]}"
+		--ro-bind "$HERE" "$HERE" --ro-bind "$GAME_DIR" "$GAME_DIR" ${hidden[@]+"${hidden[@]}"} ${mod[@]+"${mod[@]}"}
+		${private[@]+"${private[@]}"} "${binds[@]}"
 		--clearenv --setenv PATH /usr/bin:/bin --setenv HOME "$writable" --setenv LANG C.UTF-8 --cap-drop ALL
 		--chdir "$GAME_DIR" --)
 }
