@@ -154,6 +154,13 @@ public sealed record GameAuthor(string Name, string Role, string Url);
 
 public sealed record GameLink(string Label, string Url);
 
+/// <summary>
+/// A color of the players of a game, by its place in the game's list (the color of a slot): "#RRGGBB" and its name. A mod's
+/// own colors are named as the mod names them; those that the engine adds after them, for games of up to 32 players, have
+/// no name: the page names them as the colors of Zero Hour of the same place.
+/// </summary>
+public sealed record PlayerColor(string Hex, string Name);
+
 /// <summary>The colors of the tag of a game, and of its tile in the list of mods: CSS colors.</summary>
 public sealed record GameColors(string Background, string Border, string Text, string Swatch, string Tile, string TileText);
 
@@ -163,7 +170,8 @@ public sealed record GameColors(string Background, string Border, string Text, s
 /// DataChecksum the checksum of the data that its engine reports, and its servers check. PlayingNow counts the people in
 /// its rooms and running matches, Rooms its rooms and running matches, ThisWeek the players of its matches of the last
 /// seven days. Icon names its picture among those of the web lobby (web/src/assets/games), empty for none: its initials
-/// show instead.
+/// show instead. PlayerColors are the colors of its players in the game's order, for a mod with colors of its own; null for
+/// those of Zero Hour, which the page knows.
 /// </summary>
 public sealed record GameInfo(
     string Id,
@@ -193,7 +201,8 @@ public sealed record GameInfo(
     int PlayingNow = 0,
     int Rooms = 0,
     int ThisWeek = 0,
-    string Icon = "");
+    string Icon = "",
+    IReadOnlyList<PlayerColor>? PlayerColors = null);
 
 /// <param name="AllowSpectators">Others may watch the game.</param>
 /// <param name="SpectatorDelay">Spectators see the game some time late, so they cannot help the players.</param>

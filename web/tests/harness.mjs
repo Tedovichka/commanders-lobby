@@ -3,7 +3,8 @@
 // - a .json import is JSON;
 // - import.meta.env is empty (no DEV);
 // - a module of src that touches the browser as it loads (engine, lobby, siteVersion) can be swapped for a fake of
-//   the test, before the module under test is imported: fake('engine.ts', new URL('./fakes/engine.ts', import.meta.url)).
+//   the test, before the module under test is imported: fake('engine.ts', new URL('./fakes/engine.ts', import.meta.url));
+// - so can a package: fakePackage('@microsoft/signalr', new URL('./fakes/signalr.mjs', import.meta.url)).
 // Node 23.6 or later strips the types of .ts itself; .tsx (JSX) it cannot load, so what the tests reach stays in .ts.
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -16,11 +17,20 @@ export function fake(path, fakeUrl) {
   fakes.set(new URL(path, src).href, String(fakeUrl));
 }
 
+/** The package <name> (a bare import, as '@microsoft/signalr' of lobby.ts) is the fake at fakeUrl for every import after this. */
+export function fakePackage(name, fakeUrl) {
+  fakes.set(name, String(fakeUrl));
+}
+
 const relative = /^\.\.?\//;
 const withExtension = /\.(m?[jt]s|json)$/;
 
 registerHooks({
   resolve(specifier, context, next) {
+    // A faked package is not looked for in node_modules, which the tree of the tests may not have.
+    const faked = relative.test(specifier) ? undefined : fakes.get(specifier);
+    if (faked)
+      return { url: faked, shortCircuit: true };
     let resolved;
     if (relative.test(specifier) && !withExtension.test(specifier) && context.parentURL?.endsWith('.ts'))
       resolved = next(specifier + '.ts', context);

@@ -113,7 +113,7 @@ export function Results() {
         </div>
         {result.players.map((p, i) => {
           const s = p.stats;
-          const charts = chartsOf(p.timeline, result.timelineSeconds, colorOf(p.color));
+          const charts = chartsOf(p.timeline, result.timelineSeconds, colorOf(p.color, gameOf(result.game)));
           const open = expanded === i;
           const delta = p.ratingAfter - p.ratingBefore;
           const isMe = p.bot === null && p.login === me;
@@ -121,7 +121,7 @@ export function Results() {
             <div key={i} className={'result-row' + (isMe ? ' mine' : '')}>
             <div className={'cols-results' + (charts.length > 0 ? ' clickable' : '')} style={{ alignItems: 'center', fontSize: 17, minHeight: 64 }}
               onClick={() => charts.length > 0 && setExpanded(open ? null : i)}>
-              <span style={{ alignSelf: 'stretch', background: colorOf(p.color) }} />
+              <span style={{ alignSelf: 'stretch', background: colorOf(p.color, gameOf(result.game)) }} />
               <span className="stack" style={{ gap: 2, marginInlineStart: 10, minWidth: 0 }}>
                 <span className="semibold ellipsis" style={{ fontSize: 18 }}>{p.bot !== null ? botName(p.bot) : p.login}</span>
                 <span className="muted" style={{ fontSize: 14 }}>{armyName(p.army, gameOf(result.game))}</span>

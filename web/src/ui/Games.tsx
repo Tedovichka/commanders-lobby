@@ -306,7 +306,7 @@ function SelectedRoom({ room, onAbout, onClose }: { room: RoomInfo | null; onAbo
   const players = room.slots.filter((slot) => slot.state === SlotState.Player);
   return (
     <section className="card side-card">
-      <MapPreview map={map} maxPlayers={room.maxPlayers} slots={room.slots} height={260} />
+      <MapPreview map={map} maxPlayers={room.maxPlayers} slots={room.slots} height={260} roomGame={game} />
       <div className="row sheet-head" style={{ gap: 10, minWidth: 0 }}>
         <SheetBack onClose={onClose} />
         <div className="stack" style={{ gap: 4, minWidth: 0, flex: 1 }}>

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from 'react-dom';
 import { Army, type GameInfo } from '../contracts';
 import { armySides } from '../armySides';
-import { armyName, colorHex, colorName, colorOf, f, t } from '../text';
+import { armyName, colorName, colorOf, f, paletteOf, t } from '../text';
 
 interface Popover {
   open: boolean;
@@ -115,17 +115,19 @@ function Caret({ open }: { open: boolean }) {
   );
 }
 
-/** The swatch of a color; Random is the colors of the game in a circle. */
-export function ColorSwatch({ color, size = 20 }: { color: number; size?: number }) {
-  const random = 'conic-gradient(#FF0000, #FFA019, #DDE20D, #3ED12E, #32D7E6, #4368FE, #9600C8, #FF96FF, #FF0000)';
-  return <span className="swatch" style={{ width: size, height: size, background: color < 0 ? random : colorOf(color) }} />;
+/** The swatch of a color of a game (Zero Hour's without one); Random is the colors of the game in a circle. */
+export function ColorSwatch({ color, size = 20, game }: { color: number; size?: number; game?: GameInfo | null }) {
+  const own = game?.playerColors?.length ? paletteOf(game).slice(0, 8) : null;
+  const random = own ? `conic-gradient(${[...own, own[0]].join(', ')})` : 'conic-gradient(#FF0000, #FFA019, #DDE20D, #3ED12E, #32D7E6, #4368FE, #9600C8, #FF96FF, #FF0000)';
+  return <span className="swatch" style={{ width: size, height: size, background: color < 0 ? random : colorOf(color, game) }} />;
 }
 
 /**
  * The choice of a color, in place of a select of 33: its swatch, and over the page a grid of the
- * colors of the game with Random first; a color that another player has cannot be taken.
+ * colors of the game with Random first; a color that another player has cannot be taken. A mod's
+ * room has the mod's colors, in the game's order.
  */
-export function ColorPicker({ value, taken, onChange }: { value: number; taken: Set<number>; onChange: (color: number) => void }) {
+export function ColorPicker({ value, taken, onChange, game }: { value: number; taken: Set<number>; onChange: (color: number) => void; game?: GameInfo | null }) {
   const { open, setOpen, box, button, panel, close } = usePopover();
   const take = (color: number) => {
     close();
@@ -135,26 +137,26 @@ export function ColorPicker({ value, taken, onChange }: { value: number; taken: 
   return (
     <div className="picker" ref={box}>
       <button ref={button} type="button" className="picker-button" aria-haspopup="listbox" aria-expanded={open}
-        title={colorName(value)} aria-label={`${t('Col.Color')}: ${colorName(value)}`} onClick={() => setOpen(!open)}
+        title={colorName(value, game)} aria-label={`${t('Col.Color')}: ${colorName(value, game)}`} onClick={() => setOpen(!open)}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' && !open) {
             event.preventDefault();
             setOpen(true);
           }
         }}>
-        <ColorSwatch color={value} />
+        <ColorSwatch color={value} game={game} />
         <Caret open={open} />
       </button>
       {open && (
         <Floating anchor={button} panel={panel} align="end" className="color-panel" label={t('Col.Color')} onKeyDown={(event) => gridKeys(event, 8, close)}>
           <button type="button" role="option" aria-selected={value < 0} className={'color-random' + (value < 0 ? ' chosen' : '')} onClick={() => take(-1)}>
-            <ColorSwatch color={-1} size={18} />{t('Common.Random')}
+            <ColorSwatch color={-1} size={18} game={game} />{t('Common.Random')}
           </button>
           <div className="color-grid">
-            {colorHex.map((_, color) => (
+            {paletteOf(game).map((_, color) => (
               <button type="button" key={color} role="option" aria-selected={color === value} className={'color-cell' + (color === value ? ' chosen' : '')}
-                disabled={taken.has(color)} title={colorName(color)} aria-label={colorName(color)} onClick={() => take(color)}>
-                <ColorSwatch color={color} size={22} />
+                disabled={taken.has(color)} title={colorName(color, game)} aria-label={colorName(color, game)} onClick={() => take(color)}>
+                <ColorSwatch color={color} size={22} game={game} />
               </button>
             ))}
           </div>

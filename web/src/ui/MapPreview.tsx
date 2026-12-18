@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isTaken, type MapInfo, type SlotInfo } from '../contracts';
+import { isTaken, type GameInfo, type MapInfo, type SlotInfo } from '../contracts';
 import { mapArt } from '../maps';
 import { startSpots, type MapPicture } from '../mapArt';
 import { useEngine } from '../hooks';
@@ -15,6 +15,8 @@ interface Props {
   /** A right click on a start, to free it. */
   onClear?: (start: number) => void;
   canPick?: (start: number) => boolean;
+  /** The game of the room, whose colors fill the starts; Zero Hour's without one. */
+  roomGame?: GameInfo | null;
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * color of whoever takes them and the number of their place in the list (a color alone is not
  * clear, and a random one has none).
  */
-export function MapPreview({ map, maxPlayers, slots, height, onPick, onClear, canPick }: Props) {
+export function MapPreview({ map, maxPlayers, slots, height, onPick, onClear, canPick, roomGame }: Props) {
   const game = useEngine();
   const [picture, setPicture] = useState<MapPicture | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -75,7 +77,7 @@ export function MapPreview({ map, maxPlayers, slots, height, onPick, onClear, ca
         {picture?.techs.map((p, i) => <span key={'t' + i} className="tech" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }} />)}
         {spots.map((p, i) => {
           const slot = slotByStart.get(i) ?? null;
-          const background = slot ? (slot.color >= 0 ? colorOf(slot.color) : '#8A95A3') : null;
+          const background = slot ? (slot.color >= 0 ? colorOf(slot.color, roomGame) : '#8A95A3') : null;
           const can = !!onPick && (canPick?.(i) ?? true);
           return (
             <button

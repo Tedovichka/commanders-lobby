@@ -3,7 +3,7 @@
 // counted text takes the form of the plural category of its number. node --test tests/*.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { armyName, count, english, errorText, hasZeroHourArmies, problemText, setLanguage, valuesIn } from '../src/text.ts';
+import { armyName, colorHex, colorName, colorOf, count, english, errorText, hasZeroHourArmies, paletteOf, problemText, setLanguage, valuesIn } from '../src/text.ts';
 import { Army, type GameInfo } from '../src/contracts.ts';
 import { strings } from '../src/strings.ts';
 
@@ -76,6 +76,35 @@ test('Zero Hour\'s armies that the lobby names in English show in the language s
     assert.match(armyName(Army.UsaSuperweapon, zeroHour), /^\u0421\u0428\u0410 · /);
     assert.equal(armyName(5 as Army, mod), 'USA Cybernetic General');
     assert.notEqual(armyName(Army.Random, zeroHour), 'Random');
+  } finally {
+    await setLanguage('en', false);
+  }
+});
+
+test('a mod\'s room has the mod\'s colors in the game\'s order, and a game without its own Zero Hour\'s', async () => {
+  // The lobby sends a mod's own colors, then those the engine adds after them, unnamed, up to 32 players.
+  const own = [['#FF0000', 'Red'], ['#D76969', 'Roman'], ['#8B4727', 'Brown'], ['#FFA019', 'Orange'], ['#C8915F', 'Beige'],
+    ['#DDE20D', 'Gold'], ['#90FF00', 'Light Green'], ['#23AF00', 'Green'], ['#00FA9A', 'Aquamarine']].map(([hex, name]) => ({ hex, name }));
+  const added = colorHex.slice(9).map((hex) => ({ hex, name: '' }));
+  const mod = { armies: [], playerColors: [...own, ...added] } as unknown as GameInfo;
+  const zeroHour = { armies: [] } as unknown as GameInfo;
+
+  assert.equal(paletteOf(mod).length, 32);
+  assert.equal(colorOf(0, mod), '#FF0000');
+  assert.equal(colorOf(2, mod), '#8B4727', 'the third of the mod is its Brown, not Zero Hour\'s Blue');
+  assert.equal(colorOf(2, zeroHour), '#4368FE');
+  assert.equal(colorOf(2), '#4368FE');
+  assert.equal(colorOf(9, mod), colorHex[9]);
+  assert.equal(colorOf(32, mod), '#4A5563');
+  assert.equal(colorName(1, mod), 'Roman');
+  assert.equal(colorName(2, zeroHour), 'Blue');
+  assert.equal(colorName(-1, mod), 'Random');
+  // One the engine added has the name of Zero Hour's of its place, in the language shown; the mod's keep their own.
+  assert.equal(colorName(9, mod), 'Gray');
+  await setLanguage('ru', false);
+  try {
+    assert.match(colorName(9, mod), /[\u0410-\u044f]/);
+    assert.equal(colorName(1, mod), 'Roman');
   } finally {
     await setLanguage('en', false);
   }

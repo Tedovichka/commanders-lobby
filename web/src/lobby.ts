@@ -489,9 +489,12 @@ export class Lobby {
     // The results page that waited for this ending waits no more, whether the ending shows or not.
     const awaited = this.view.awaitingResult;
     const awaitingResult = awaited && sameMatch(awaited.ticket.matchId, result.matchId) ? null : awaited;
+    const mine = !!this.view.activeGame && sameMatch(this.view.activeGame.matchId, result.matchId);
+    // A match that ended is over for the player whether its ending shows or not: the lobby offers no way back into
+    // it (YOU ARE IN A MATCH, BACK TO THE GAME), which the hub would refuse (no_game).
     const skip = () => {
-      if (awaitingResult !== awaited)
-        this.set({ awaitingResult });
+      if (awaitingResult !== awaited || mine)
+        this.set(mine ? { awaitingResult, activeGame: null, rejoinUntil: 0 } : { awaitingResult });
     };
     // The result of the whole match, for one who got his own ending and went back to the lobby since, is not
     // shown again over what he does now. The end of a match he watched since is a spectator's, not his result.
@@ -502,7 +505,6 @@ export class Lobby {
     const now = this.view.starting ?? this.view.activeGame;
     if (now && now.matchId !== result.matchId)
       return skip();
-    const mine = this.view.activeGame?.matchId === result.matchId;
     // A ticket of the match that ended is none to start any more: an engine that was still changing for it, or that waited
     // for its folder, would join a match that is over, and a page of before an update of the site waits for it (App).
     const starting = this.view.starting && sameMatch(this.view.starting.matchId, result.matchId) ? null : this.view.starting;
@@ -605,7 +607,18 @@ export class Lobby {
     this.set({ starting: ticket, result: null, awaitingResult: null });
   };
   rejoin = async () => {
-    const ticket = await this.invoke<GameTicket>('Rejoin');
+    const ticket = await this.invoke<GameTicket>('Rejoin').catch((error: unknown) => {
+      if (error instanceof LobbyError && error.code === 'no_game')
+        return null;
+      throw error;
+    });
+    if (!ticket) {
+      // The match is over already, as when its ending reached the page late or not at all: the lobby as the hub has
+      // it now, with the results of the match if it kept them for the player, rather than an error.
+      this.set({ activeGame: null, rejoinUntil: 0 });
+      await this.refresh();
+      return;
+    }
     this.set({ starting: ticket, activeGame: ticket, result: null, awaitingResult: null });
   };
   abandonMatch = async () => {
@@ -663,12 +676,17 @@ export class Lobby {
       this.set({ awaitingResult: null });
   };
 
-  /** MAIN MENU of the results page that waits: the lobby now, and the ending of that match is not shown over it later. */
+  /**
+   * MAIN MENU of the results page that waits: the lobby now, and the ending of that match is not shown over it later.
+   * The engine left that match for good (awaitResult), so the lobby does not offer it as one that still runs either
+   * (YOU ARE IN A MATCH), while its ending is on its way or after it came.
+   */
   stopAwaitingResult = () => {
     const awaited = this.view.awaitingResult;
     if (awaited)
       this.closedResults.add(awaited.ticket.matchId);
-    this.set({ awaitingResult: null });
+    const left = !!awaited && !!this.view.activeGame && sameMatch(this.view.activeGame.matchId, awaited.ticket.matchId);
+    this.set(left ? { awaitingResult: null, activeGame: null, rejoinUntil: 0 } : { awaitingResult: null });
   };
 
   findMap = (mapId: string) => this.view.maps.find((m) => m.id === mapId) ?? null;

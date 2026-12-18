@@ -382,7 +382,7 @@ function MatchPlayers({ mapName, game }: { mapName: string; game?: string }) {
       <div className="card scroll" style={{ padding: 0, alignSelf: 'start', maxHeight: '100%' }}>
         {rows.map((p, i) => (
           <div key={i} className="player-row">
-            <span style={{ background: colorOf(p.color), alignSelf: 'stretch' }} />
+            <span style={{ background: colorOf(p.color, gameOf(game)), alignSelf: 'stretch' }} />
             <span className={'semibold' + (out(p) ? ' muted' : '')} style={{ fontSize: 18, marginInlineStart: 10 }}>{p.bot !== null ? botName(p.bot) : p.name}</span>
             <span className="muted ellipsis">{p.army === Army.Random ? t('Common.Random') : armyName(p.army, gameOf(game))}</span>
             <span className="muted">{p.team < 0 ? t('MatchPlayers.NoTeam') : f('MatchPlayers.Team', p.team + 1)}</span>

@@ -74,6 +74,12 @@ export interface GameAuthor { name: string; role: string; url: string }
 export interface GameLink { label: string; url: string }
 export interface GameColors { background: string; border: string; text: string; swatch: string; tile: string; tileText: string }
 
+/**
+ * A color of a game's players by its place in the game's list (PlayerColor of the service): "#RRGGBB" and its name, empty
+ * for one of those the engine adds after a mod's own, which is named as Zero Hour's of the same place.
+ */
+export interface PlayerColor { hex: string; name: string }
+
 /** A game of the lobby (GameInfo of the service): the Community Patch, Zero Hour 1.04 or a mod. */
 export interface GameInfo {
   id: string;
@@ -107,6 +113,8 @@ export interface GameInfo {
   thisWeek: number;
   /** Its picture among those of this lobby (assets/games), as "contra.png"; none for its initials. */
   icon?: string;
+  /** The colors of its players in the game's order, for a mod with colors of its own; none for Zero Hour's (colorHex). */
+  playerColors?: PlayerColor[] | null;
 }
 
 export interface RoomSettings { startingCash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean; vision: number }

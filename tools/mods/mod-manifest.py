@@ -2,10 +2,11 @@
 
     mod-manifest.py <source.json> <folder of the merged archives> [<readme>] [<labels summary>]
     mod-manifest.py --maps <version folder>     # maps-<id>.json again from the archives and mod.json there, alone
+    mod-manifest.py --colors <version folder>   # the colors of mod.json there again from its archives, alone
 
 writes into the folder:
     mod.json          id, version, data checksum, base, files to hide, archives (size, SHA-256 and the piece hash of
-                      web/src/gameCheck.ts), armies, maps file, string table, source and credits
+                      web/src/gameCheck.ts), armies, colors of the players, maps file, string table, source and credits
     maps-<id>.json    the multiplayer maps in the form of src/Lobby.Server/maps.json, with ids "<id>-<slug>"
     mod.ini           what the engine started with -mod on the folder must do: "Hide = <path>" for each loose path of
                       the Zero Hour folder it must treat as absent (source.json "hide"). Ours, beside the archives,
@@ -15,7 +16,12 @@ writes into the folder:
 source.json describes the mod: id, version, title, release, dataChecksum, base, hide, downloads, archives, options
 (tools/mods/contra/source.json). The armies come from the mod's Data\\INI\\PlayerTemplate.ini (an army's index is its
 place in the file, as the engine counts the templates, and the mod's Default\\PlayerTemplate.ini defines none), named
-by the mod's string table (its Data\\Generals.str, else its Data\\English\\generals.csf, as the engine reads them). The maps are those of Maps\\MapCache.ini marked multiplayer whose .map is in the archives:
+by the mod's string table (its Data\\Generals.str, else its Data\\English\\generals.csf, as the engine reads them). The
+colors are the MultiplayerColor blocks of the mod's Data\\INI\\Multiplayer.ini, in the order of the file: the game takes
+the color of a player by its place in that list (the S= field of the options), so the lobby offers these, "#RRGGBB" with
+the name of the block's TooltipName in the string table, else the block's name. None: the mod keeps Zero Hour's colors.
+--colors writes them into mod.json of a version folder built before, the rest of it as it is. The maps are those of
+Maps\\MapCache.ini marked multiplayer whose .map is in the archives:
 size from the archive, players from the cache, the title from the cache's nameLookupTag, the field (the playable
 area in cells, which the choice of a map filters by size and shows) from the .map itself, as map_facts.py writes it
 for Zero Hour's maps. --maps writes the maps file of a version folder built before, the rest of it as it is. The
@@ -115,6 +121,47 @@ def armies(files, strings):
     return out
 
 
+def rgb_hex(value):
+    """ "R:255 G:160 B:25" of an INI (INI::parseRGBColor) as "#FFA019"; a part it does not give is 0."""
+    parts = {c.upper(): min(255, max(0, int(n))) for c, n in re.findall(r"([RGBrgb])\s*:\s*(-?\d+)", value)}
+    return "#" + "".join(f"{parts.get(c, 0):02X}" for c in "RGB")
+
+
+def multiplayer_files(files):
+    """The mod's own files of Multiplayer settings in the order the engine loads them: Data\\INI\\Default\\Multiplayer,
+    then Data\\INI\\Multiplayer, each the .ini and then the .ini of its folder, those of its subfolders last
+    (INI::loadFileDirectory)."""
+    out = []
+    for base in ("data\\ini\\default\\multiplayer", "data\\ini\\multiplayer"):
+        if base + ".ini" in files:
+            out.append(base + ".ini")
+        inside = sorted(k for k in files if k.startswith(base + "\\") and k.endswith(".ini"))
+        out += [k for k in inside if "\\" not in k[len(base) + 1:]] + [k for k in inside if "\\" in k[len(base) + 1:]]
+    return out
+
+
+def colors(files, strings):
+    """The colors of the players as the game has them, in its order: each MultiplayerColor block adds one, unless its
+    name is the TooltipName of one before, which it then replaces (INI::parseMultiplayerColorDefinition looks the name
+    up among the tooltips, so "ColorGold" never meets "Color:Gold"). "#RRGGBB" of RGBColor and the name of TooltipName
+    in the string table, else the block's name. None when the mod has no file of its own: it plays with Zero Hour's
+    colors."""
+    out, tooltips, problems = [], [], []
+    for k in multiplayer_files(files):
+        for name, f in blocks(read(files, k).decode("latin-1"), "MultiplayerColor"):
+            label = f.get("TooltipName", "")
+            color = {"hex": rgb_hex(f.get("RGBColor", "")), "name": (strings.get(label.lower()) or "").strip() or name}
+            if name in tooltips:
+                out[tooltips.index(name)] = color
+                tooltips[tooltips.index(name)] = label
+            else:
+                out.append(color)
+                tooltips.append(label)
+    if out and "data\\ini\\multiplayer.ini" not in files:
+        problems.append("no Data\\INI\\Multiplayer.ini of its own: the colors of Zero Hour's would follow these")
+    return out, problems
+
+
 def unescape_cache_key(k):
     """MapCache.ini names a map by its path with _XX for each byte that is not a letter or digit."""
     return re.sub(r"_([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), k)
@@ -207,6 +254,36 @@ def write_maps(folder, map_list, mod_id):
     return maps_file
 
 
+def write_manifest(folder, manifest):
+    with open(os.path.join(folder, "mod.json"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+def colors_only(folder):
+    """The colors of mod.json of a version folder built before, from its archives; the rest of it stays as it is."""
+    manifest = json.load(open(os.path.join(folder, "mod.json"), encoding="utf-8"))
+    built = [(a["name"], a["size"]) for a in manifest.get("archives", [])]
+    here = [(n, os.path.getsize(os.path.join(folder, n))) for n in sorted(os.listdir(folder)) if n.lower().endswith(".big")]
+    if built != here:
+        sys.exit(f"{folder}: the archives there are not those of its mod.json")
+    files = archive_files(folder)
+    strings, _ = string_table(files)
+    color_list, problems = colors(files, strings)
+    out = {}
+    for k, v in manifest.items():
+        if k != "colors":
+            out[k] = v
+        if k == "armies":
+            out["colors"] = color_list
+    out.setdefault("colors", color_list)
+    write_manifest(folder, out)
+    print(f"mod.json: {manifest['id']} {manifest['version']}, {len(color_list)} colors"
+          + (": " + ", ".join(f"{c['name']} {c['hex']}" for c in color_list) if color_list else " (Zero Hour's)"))
+    for p in problems:
+        print("colors: " + p)
+
+
 def maps_only(folder):
     """maps-<id>.json of a version folder built before, from its archives and its mod.json; nothing else changes."""
     manifest = json.load(open(os.path.join(folder, "mod.json")))
@@ -227,6 +304,9 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--maps":
         maps_only(sys.argv[2])
         return
+    if len(sys.argv) == 3 and sys.argv[1] == "--colors":
+        colors_only(sys.argv[2])
+        return
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     source = json.load(open(sys.argv[1]))
@@ -243,6 +323,7 @@ def main():
         archives.append({"name": name, "size": os.path.getsize(path), "sha256": sha, "hash": piece})
     map_list, problems = maps(files, strings, mod_id)
     maps_file = write_maps(folder, map_list, mod_id)
+    color_list, color_problems = colors(files, strings)
     manifest = {
         "id": mod_id,
         "version": source["version"],
@@ -254,6 +335,8 @@ def main():
         "archives": archives,
         "size": sum(a["size"] for a in archives),
         "armies": armies(files, strings),
+        # The game takes a player's color by its place in this list (S= of the options); empty: Zero Hour's colors.
+        "colors": color_list,
         # Without maps of its own, no file: the lobby gives it the maps of Zero Hour (Rooms.cs). maps-<id>.json is
         # written all the same, empty, for the kit.
         "mapsFile": maps_file if map_list else "",
@@ -264,14 +347,15 @@ def main():
     }
     if source.get("permission"):
         manifest["permission"] = source["permission"]
-    with open(os.path.join(folder, "mod.json"), "w") as f:
-        json.dump(manifest, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    write_manifest(folder, manifest)
     write_config(folder, source)
     print(f"mod.json: {mod_id} {source['version']}, {len(archives)} archives, {manifest['size']} bytes, "
-          f"{len(manifest['armies'])} armies, {len(map_list)} maps, {manifest['strings']['labels']} strings, {len(manifest['credits'])} credit roles")
+          f"{len(manifest['armies'])} armies, {len(color_list)} colors, {len(map_list)} maps, {manifest['strings']['labels']} strings, "
+          f"{len(manifest['credits'])} credit roles")
     for p in problems:
         print("map: " + p)
+    for p in color_problems:
+        print("colors: " + p)
 
 
 if __name__ == "__main__":

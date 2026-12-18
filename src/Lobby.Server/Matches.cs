@@ -37,7 +37,9 @@ public static class GameOptionsBuilder
         // A random army is one of the armies of the room's game.
         Army[] playable = room.Game.ArmyList.Select(a => (Army)a.Template).ToArray();
         var players = room.Participants.ToList();
-        var usedColors = players.Where(p => p.Color >= 0).Select(p => p.Color).ToHashSet();
+        // A random color is one of the colors of the room's game: its own for a mod with them, else Zero Hour's.
+        int colorCount = room.Game.ColorCount;
+        var usedColors = players.Where(p => p.Color >= 0).Select(p => p.Color).ToList();
         var freeStarts = Enumerable.Range(0, room.Map.MaxPlayers).Except(players.Where(p => p.StartPosition >= 0).Select(p => p.StartPosition)).ToList();
         var result = new List<PlayerSetup>();
         for (int index = 0; index < room.Slots.Length; ++index)
@@ -48,7 +50,10 @@ public static class GameOptionsBuilder
             int color = slot.Color;
             if (color < 0)
             {
-                color = Enumerable.Range(0, RoomManager.MaxColor + 1).First(c => !usedColors.Contains(c));
+                // The first free one; with all taken, as by more players than a mod has colors, one of those the fewest have.
+                color = Enumerable.Range(0, colorCount).FirstOrDefault(c => !usedColors.Contains(c), -1);
+                if (color < 0)
+                    color = Enumerable.Range(0, colorCount).MinBy(c => usedColors.Count(u => u == c));
                 usedColors.Add(color);
             }
             int start = slot.StartPosition;

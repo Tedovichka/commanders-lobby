@@ -1,6 +1,7 @@
 import { KeepGameBanner } from './KeepGame';
 import { useEffect, useRef, useState } from 'react';
 import type { GameTicket } from '../contracts';
+import { gameOf } from '../games';
 import { lobby } from '../lobby';
 import { engine, engineHotkeyScheme, onOwnEngine } from '../engine';
 import { customMaps, mapArt } from '../maps';
@@ -115,7 +116,7 @@ export function Shell() {
   useEffect(() => lobby.onChat((message) => {
     const ticket = frontend.get().ticket;
     if (ticket)
-      frontend.chat(message, (name) => ticketPlayers(ticket.gameOptions).find((p) => !p.bot && p.name === name)?.color ?? null);
+      frontend.chat(message, (name) => ticketPlayers(ticket.gameOptions, gameOf(ticket.game)).find((p) => !p.bot && p.name === name)?.color ?? null);
   }), []);
 
   // The server refused the data of the game. The folder was checked against the data of the servers,

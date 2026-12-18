@@ -23,7 +23,7 @@ export function ticketPlayers(gameOptions: string, game?: GameInfo | null): Play
       const bot = entry.slice(1).split(',');
       if (bot.length >= 5) {
         const difficulty = bot[0] === 'E' ? BotDifficulty.Easy : bot[0] === 'M' ? BotDifficulty.Medium : BotDifficulty.Hard;
-        players.push({ name: botName(difficulty), army: army(Number(bot[2])), color: colorOf(Number(bot[1])), team: team(Number(bot[4])), bot: true });
+        players.push({ name: botName(difficulty), army: army(Number(bot[2])), color: colorOf(Number(bot[1]), game), team: team(Number(bot[4])), bot: true });
       }
       continue;
     }
@@ -32,7 +32,7 @@ export function ticketPlayers(gameOptions: string, game?: GameInfo | null): Play
     const fields = entry.slice(1).split(',');
     if (fields.length < 8 || Number(fields[5]) === -2)
       continue; // the observer of a spectator ticket
-    players.push({ name: fields[0], army: army(Number(fields[5])), color: colorOf(Number(fields[4])), team: team(Number(fields[7])), bot: false });
+    players.push({ name: fields[0], army: army(Number(fields[5])), color: colorOf(Number(fields[4]), game), team: team(Number(fields[7])), bot: false });
   }
   return players;
 }

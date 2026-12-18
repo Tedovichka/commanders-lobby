@@ -8,7 +8,7 @@ import { lobby } from '../lobby';
 import { removableBots, slotControls } from '../mapBot';
 import { customMaps } from '../maps';
 import { useEngine, useGameFailure, useLobby, usePhone } from '../hooks';
-import { armiesOf, armyName, botName, cashOptions, cashOrder, cashText, colorName, colorOf, f, problemText, spectatorsText, t, visionOptions, visionText } from '../text';
+import { armiesOf, armyName, botName, cashOptions, cashOrder, cashText, colorName, colorOf, f, paletteOf, problemText, spectatorsText, t, visionOptions, visionText } from '../text';
 import { ChatInput, ChatLines } from './Chat';
 import { GameTag } from './GameTag';
 import { recentMaps, sortedMaps } from './Games';
@@ -73,7 +73,7 @@ export function Room({ room }: { room: RoomInfo }) {
     if (last.army !== Army.Random && armiesOf(room.game ? game : null).includes(last.army))
       change.army = last.army;
     const taken = room.slots.some((s) => isTaken(s) && s.index !== mySlot.index && s.color === last.color);
-    if (last.color >= 0 && mySlot.color < 0 && !taken)
+    if (last.color >= 0 && last.color < paletteOf(game).length && mySlot.color < 0 && !taken)
       change.color = last.color;
     if (Object.keys(change).length > 0)
       void lobby.run(() => lobby.changeSlot(change));
@@ -162,7 +162,7 @@ export function Room({ room }: { room: RoomInfo }) {
 
         <div className="stack" style={{ gap: 16, minHeight: 0 }}>
           <section className="card stack" style={{ padding: 18, gap: 12 }}>
-            <MapPreview map={map} maxPlayers={room.maxPlayers} slots={room.slots} height={280} onPick={pickStart} onClear={clearStart} canPick={canPick} />
+            <MapPreview map={map} maxPlayers={room.maxPlayers} slots={room.slots} height={280} onPick={pickStart} onClear={clearStart} canPick={canPick} roomGame={game} />
             {isHost ? <MapChoice room={room} /> : (
               <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
                 <span className="h3 ellipsis" style={{ fontSize: 22 }}>{room.mapName}</span>
@@ -340,8 +340,8 @@ function SlotRow({ slot, room, map, mine, isHost }: { slot: SlotInfo; room: Room
         <ArmyPicker value={slot.army} game={game} onChange={(army) => change({ army })} />
       ) : <span className="muted ellipsis">{isTaken(slot) ? armyName(slot.army, game) : '—'}</span>}
       {can.color ? (
-        <ColorPicker value={slot.color} taken={taken} onChange={(color) => change({ color })} />
-      ) : isTaken(slot) ? <span className="swatch" style={{ background: colorOf(slot.color) }} title={colorName(slot.color)} /> : <span />}
+        <ColorPicker value={slot.color} taken={taken} game={game} onChange={(color) => change({ color })} />
+      ) : isTaken(slot) ? <span className="swatch" style={{ background: colorOf(slot.color, game) }} title={colorName(slot.color, game)} /> : <span />}
       {can.team && phone ? <TeamPicker value={slot.team} onChange={(team) => change({ team })} /> : can.team ? (
         <Segmented compact label={t('Col.Team')} value={slot.team} onChange={(team) => change({ team })}
           options={[{ value: -1, label: '—', title: t('Room.NoTeam') }, ...[0, 1, 2, 3].map((team) => ({ value: team, label: String(team + 1), title: f('Room.Team', team + 1) }))]} />

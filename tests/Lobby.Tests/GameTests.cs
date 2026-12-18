@@ -234,6 +234,64 @@ public sealed class GameCatalogTests : IDisposable
     }
 
     [Fact]
+    public void AModHasTheColorsOfItsBuildInItsOrderAndTheEnginesAfterThem()
+    {
+        string path = Path.Combine(_root, "games-colors.json");
+        File.WriteAllText(path, """
+            [
+              { "id": "community-patch", "name": "Community Patch", "status": "builtin", "default": true },
+              { "id": "contra", "name": "Contra", "status": "download", "index": "/mods/contra/index.json" }
+            ]
+            """);
+        string site = Path.Combine(_root, "site-colors");
+        string mod = Path.Combine(site, "mods", "contra");
+        Directory.CreateDirectory(Path.Combine(mod, "r1"));
+        File.WriteAllText(Path.Combine(mod, "index.json"), """{ "id": "contra", "version": "r1", "size": 1 }""");
+        void Manifest(string colors) => File.WriteAllText(Path.Combine(mod, "r1", "mod.json"),
+            $$"""{ "id": "contra", "version": "r1", "dataChecksum": "0BADF00D"{{colors}} }""");
+        GameEntry Load() => new GameCatalog(Options.Create(new LobbyOptions { GamesFile = path, SiteDirectory = site }), new TestEnvironment(),
+            NullLogger<GameCatalog>.Instance).Find("contra")!;
+
+        // Nine of its own, Blue first: the engine adds its colors after them up to 32 players, each the one of Zero Hour's
+        // list of the same place.
+        Manifest("""
+            , "colors": [ { "hex": "#4368fe", "name": "Blue" }, { "hex": "#A67340", "name": "Brown " }, { "hex": "#32D7E6", "name": "Cyan" },
+              { "hex": "#3ED12E", "name": "Green" }, { "hex": "#DDE20D", "name": "Gold" }, { "hex": "#FFA019", "name": "Orange" },
+              { "hex": "#FF96FF", "name": "Pink" }, { "hex": "#9600C8", "name": "Purple" }, { "hex": "#FF0000", "name": "Red" } ]
+            """);
+        GameEntry contra = Load();
+        Assert.Equal(32, contra.ColorCount);
+        IReadOnlyList<PlayerColor> list = contra.ColorList!;
+        Assert.Equal(new PlayerColor("#4368FE", "Blue"), list[0]);
+        Assert.Equal(new PlayerColor("#A67340", "Brown"), list[1]);
+        Assert.Equal(new PlayerColor("#FF0000", "Red"), list[8]);
+        Assert.Equal(new PlayerColor(GameCatalog.ZeroHourColors[9], ""), list[9]);
+        Assert.Equal(GameCatalog.ZeroHourColors.Skip(9), list.Skip(9).Select(c => c.Hex));
+        // The page gets the whole list.
+        Assert.Equal(list, GameCatalog.InfoOf(contra, [], 0, 0, 0).PlayerColors!);
+
+        // Fewer than 8 of its own: the engine adds none, and the slots take those alone.
+        Manifest("""
+            , "colors": [ { "hex": "#FF0000", "name": "Red" }, { "hex": "#00FF00", "name": "Green" }, { "hex": "#0000FF", "name": "Blue" } ]
+            """);
+        Assert.Equal(3, Load().ColorCount);
+
+        // Zero Hour's 8 as they are, none of its own (an empty list) and a manifest of before: the colors of Zero Hour,
+        // which the page names in its language.
+        Manifest(", \"colors\": [ " + string.Join(", ", GameCatalog.ZeroHourColors.Take(8).Select(h => $$"""{ "hex": "{{h}}", "name": "x" }""")) + " ]");
+        Assert.Null(Load().ColorList);
+        Manifest(""", "colors": [] """);
+        Assert.Null(Load().ColorList);
+        Assert.Equal(32, Load().ColorCount);
+        Manifest("");
+        Assert.Null(Load().ColorList);
+        // Colors that are not #RRGGBB count for nothing.
+        Manifest(""", "colors": [ { "hex": "red", "name": "Red" } ] """);
+        Assert.Null(Load().ColorList);
+        Assert.Null(GameCatalog.InfoOf(Load(), [], 0, 0, 0).PlayerColors);
+    }
+
+    [Fact]
     public void OneGameIsTheDefaultAndItCanBePlayed()
     {
         GameCatalog catalog = Catalog("""
@@ -485,6 +543,85 @@ public sealed class GameNodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
             await patchNode.StopAsync(CancellationToken.None);
             await bothNode.StopAsync(CancellationToken.None);
         }
+    }
+}
+
+/// <summary>A lobby whose catalog has a game with three colors of its own, fewer than the engine adds its colors after.</summary>
+public sealed class PaintedGameLobbyFactory : LobbyFactory
+{
+    protected override void Configure(IWebHostBuilder builder)
+    {
+        string games = Path.Combine(Root, "games-painted.json");
+        File.WriteAllText(games, """
+            [
+              { "id": "community-patch", "name": "Community Patch", "status": "builtin", "default": true, "ladder": true, "serverMod": "patch" },
+              { "id": "painted", "name": "Painted", "status": "folder",
+                "playerColors": [ { "hex": "#FF0000", "name": "Red" }, { "hex": "#8B4727", "name": "Brown" }, { "hex": "#4368FE", "name": "Blue" } ] }
+            ]
+            """);
+        builder.UseSetting("Lobby:GamesFile", games);
+    }
+}
+
+/// <summary>A slot takes a color of its room's game: a mod's own list where it has one, Zero Hour's 32 otherwise.</summary>
+public sealed class GameColorTests : IClassFixture<PaintedGameLobbyFactory>
+{
+    private readonly PaintedGameLobbyFactory _factory;
+
+    public GameColorTests(PaintedGameLobbyFactory factory)
+    {
+        _factory = factory;
+    }
+
+    private static async Task<string> ErrorOf(Func<Task> call) => (await Assert.ThrowsAsync<HubException>(call)).Message;
+
+    [Fact]
+    public async Task AColorIsOneOfTheGame()
+    {
+        List<GameInfo> games = (await _factory.CreateClient().GetFromJsonAsync<List<GameInfo>>(LobbyRoutes.Games))!;
+        Assert.Null(games.Single(g => g.Id == GameIds.Default).PlayerColors);
+        Assert.Equal(new[] { "Red", "Brown", "Blue" }, games.Single(g => g.Id == "painted").PlayerColors!.Select(c => c.Name));
+
+        await using HubConnection hub = await _factory.ConnectAsync((await _factory.RegisterAsync("ColorsPainted")).Token);
+        var request = new CreateRoomRequest("Painted", "tournament-desert", "local", null, new RoomSettings(Rated: false), Game: "painted");
+        Assert.Equal("painted", (await hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, request)).Game);
+        Assert.Contains("invalid_color", await ErrorOf(() => hub.InvokeAsync<RoomInfo>(LobbyMethods.ChangeSlot, new SlotChange(Color: 3))));
+        Assert.Contains("invalid_color", await ErrorOf(() => hub.InvokeAsync<RoomInfo>(LobbyMethods.ChangeSlot, new SlotChange(Color: 31))));
+        Assert.Equal(2, (await hub.InvokeAsync<RoomInfo>(LobbyMethods.ChangeSlot, new SlotChange(Color: 2))).Slots[0].Color);
+        await hub.InvokeAsync<bool>(LobbyMethods.LeaveRoom);
+
+        // The Community Patch has Zero Hour's 8 and the engine's 24.
+        var patch = new CreateRoomRequest("Patch", "tournament-desert", "local", null, new RoomSettings(Rated: false), Game: null);
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, patch);
+        Assert.Equal(31, (await hub.InvokeAsync<RoomInfo>(LobbyMethods.ChangeSlot, new SlotChange(Color: 31))).Slots[0].Color);
+        Assert.Contains("invalid_color", await ErrorOf(() => hub.InvokeAsync<RoomInfo>(LobbyMethods.ChangeSlot, new SlotChange(Color: 32))));
+        await hub.InvokeAsync<bool>(LobbyMethods.LeaveRoom);
+    }
+
+    [Fact]
+    public void RandomColorsAndBotsTakeThoseOfTheGame()
+    {
+        var game = new GameEntry
+        {
+            Id = "painted",
+            PlayerColors = [new("#FF0000", "Red"), new("#8B4727", "Brown"), new("#4368FE", "Blue")],
+        };
+        var map = new GameMap("tournament-desert", "Tournament Desert", "maps/tournament desert", 144534, 4);
+        var room = new Room { Id = Guid.NewGuid(), Name = "Painted", Map = map, Game = game, Region = "local" };
+        for (int i = 0; i < room.Slots.Length; ++i)
+            room.Slots[i].Clear(i < 4 ? SlotState.Bot : SlotState.Closed);
+        room.Slots[0].Color = 1;
+
+        List<PlayerSetup> players = GameOptionsBuilder.Resolve(room, new Random(7));
+        // Each a color of the three; once all are taken, one of those the fewest have.
+        Assert.Equal(new[] { 1, 0, 2 }, players.Take(3).Select(p => p.Color));
+        Assert.InRange(players[3].Color, 0, 2);
+
+        // Nine of its own: the engine's colors after them make 32, so 32 players never share one.
+        game.PlayerColors = Enumerable.Range(0, 9).Select(i => new PlayerColor($"#0000{i:X2}", $"C{i}")).ToList();
+        Assert.Equal(32, game.ColorCount);
+        room.Slots[0].Color = -1;
+        Assert.Equal(new[] { 0, 1, 2, 3 }, GameOptionsBuilder.Resolve(room, new Random(7)).Select(p => p.Color));
     }
 }
 

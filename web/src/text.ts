@@ -218,9 +218,26 @@ export const colorHex = [
   '#C8506E', '#C8AA6E', '#B48C1E', '#00A86B', '#8E4585', '#5A6E2D', '#4682B4', '#2D2D2D',
 ];
 
-export const colorOf = (color: number) => (color >= 0 && color < colorHex.length ? colorHex[color] : '#4A5563');
+/**
+ * The colors of a game's players by their place, which the slot's color is: a mod's own list with the engine's after it
+ * (GameInfo.playerColors), else Zero Hour's. The game takes a player's color by its place in its own list, so a mod's room
+ * shows the mod's.
+ */
+export function paletteOf(game?: GameInfo | null): string[] {
+  return game?.playerColors?.length ? game.playerColors.map((c) => c.hex) : colorHex;
+}
 
-export const colorName = (color: number) => (color < 0 ? t('Common.Random') : t('Color.' + color));
+export function colorOf(color: number, game?: GameInfo | null): string {
+  const palette = paletteOf(game);
+  return color >= 0 && color < palette.length ? palette[color] : '#4A5563';
+}
+
+/** The name of a color: a mod's own as the mod names it, the others as Zero Hour's of the same place, in the language shown. */
+export function colorName(color: number, game?: GameInfo | null): string {
+  if (color < 0)
+    return t('Common.Random');
+  return game?.playerColors?.[color]?.name || t('Color.' + color);
+}
 
 export function botName(bot: BotDifficulty): string {
   return bot === BotDifficulty.Easy ? t('Bot.Easy') : bot === BotDifficulty.Medium ? t('Bot.Medium') : t('Bot.Hard');

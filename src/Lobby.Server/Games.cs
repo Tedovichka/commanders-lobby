@@ -87,6 +87,13 @@ public sealed class GameEntry
     /// <summary>Its armies by their index in its PlayerTemplate.ini; null for those of Zero Hour.</summary>
     public List<ArmyInfo>? Armies { get; set; }
 
+    /// <summary>
+    /// The colors of its players in the order of its Multiplayer.ini, "#RRGGBB" and a name, as its mod has them (mod.json
+    /// "colors", GameCatalog.ReadBuild): the game takes the color of a slot by its place in that list. Null or empty for
+    /// those of Zero Hour.
+    /// </summary>
+    public List<PlayerColor>? PlayerColors { get; set; }
+
     /// <summary>The ids of its maps in maps.json; null for every map there that names no games, or names this one.</summary>
     public List<string>? Maps { get; set; }
 
@@ -103,6 +110,17 @@ public sealed class GameEntry
     public IReadOnlyList<ArmyInfo> ArmyList => Armies is { Count: > 0 } ? Armies : GameCatalog.ZeroHourArmies;
 
     public bool HasArmy(Army army) => army == Army.Random || ArmyList.Any(a => a.Template == (int)army);
+
+    /// <summary>
+    /// The colors that a slot of its rooms takes, by their place: its own and those that the engine adds after them
+    /// (GameCatalog.ColorsOf); null for those of Zero Hour, which the page knows.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<PlayerColor>? ColorList => GameCatalog.ColorsOf(PlayerColors);
+
+    /// <summary>How many colors its slots may take: 0 to ColorCount - 1, or -1 for a random one.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int ColorCount => ColorList?.Count ?? GameCatalog.ZeroHourColors.Count;
 
     /// <summary>What a game server needs to run it: the id, the -mod folder and what it must not see.</summary>
     public GameServerData ServerData => new(Id, ServerMod, string.Join('\n', Hide));
@@ -133,6 +151,8 @@ public sealed class ModManifest
     public string DataChecksum { get; set; } = "";
     public List<string>? Hide { get; set; }
     public List<ArmyInfo>? Armies { get; set; }
+    /// <summary>The colors of its players in the game's order; empty when it keeps those of Zero Hour, null in a manifest of before.</summary>
+    public List<PlayerColor>? Colors { get; set; }
     /// <summary>Its maps, in the form of maps.json, beside the manifest.</summary>
     public string MapsFile { get; set; } = "";
 }
@@ -156,6 +176,39 @@ public sealed class GameCatalog
         new((int)Army.GlaDemolition, "GLA · Demolition"),
         new((int)Army.GlaStealth, "GLA · Stealth"),
     };
+
+    /// <summary>How many colors Zero Hour's Multiplayer.ini has: the engine adds its own after as many as a mod has, from 8.</summary>
+    public const int IniColors = 8;
+
+    /// <summary>
+    /// The colors of the players of Zero Hour: the 8 of its Multiplayer.ini, then the 24 that the engine adds for games of
+    /// up to 32 players (MultiplayerSettings::addLargeGameColors), as the page has them (web/src/text.ts colorHex).
+    /// </summary>
+    public static readonly IReadOnlyList<string> ZeroHourColors = new[]
+    {
+        "#DDE20D", "#FF0000", "#4368FE", "#3ED12E", "#FFA019", "#32D7E6", "#9600C8", "#FF96FF",
+        "#F0F0F0", "#8C8C8C", "#8B5A2B", "#8B0000", "#23308C", "#1E7B1E", "#808000", "#008B8B",
+        "#B4FF3C", "#FF00C8", "#B4A0FF", "#FFC896", "#FF6F61", "#98FFB4", "#C8F0FF", "#3C1E78",
+        "#C8506E", "#C8AA6E", "#B48C1E", "#00A86B", "#8E4585", "#5A6E2D", "#4682B4", "#2D2D2D",
+    };
+
+    /// <summary>
+    /// The colors of a game whose mod has its own, as its engine has them: the mod's, then for each place from their count
+    /// to the last of 32 players the color that the engine adds there, ZeroHourColors of that place (it adds them only after
+    /// 8 or more of the mod's). Null for none, and for Zero Hour's 8 as they are: the page names those in its language.
+    /// </summary>
+    public static IReadOnlyList<PlayerColor>? ColorsOf(IReadOnlyList<PlayerColor>? own)
+    {
+        if (own is not { Count: > 0 })
+            return null;
+        if (own.Count == IniColors && own.Select(c => c.Hex).SequenceEqual(ZeroHourColors.Take(IniColors), StringComparer.OrdinalIgnoreCase))
+            return null;
+        var list = own.Take(ZeroHourColors.Count).ToList();
+        if (list.Count >= IniColors)
+            for (int place = list.Count; place < ZeroHourColors.Count; ++place)
+                list.Add(new PlayerColor(ZeroHourColors[place], ""));
+        return list;
+    }
 
     private static readonly GameColors PlainColors = new("#1A2029", "#3A4452", "#C4CCD6", "#8A95A3", "#2A323D", "#E9EDF2");
 
@@ -202,12 +255,15 @@ public sealed class GameCatalog
                 : game.Name.Length == 0 ? "a name"
                 : !GameAvailability.IsKnown(game.Status) ? "a status of builtin, folder, download or soon"
                 : game.Armies is not null && WrongArmies(game.Armies) ? "armies of indexes of its own"
+                : game.PlayerColors is not null && WrongColors(game.PlayerColors) ? "colors of the players as #RRGGBB, each with a name"
                 : null;
             if (wrong is not null)
             {
                 log.LogWarning("Game {Id} of {File} is left out: it needs {What}", game.Id, path, wrong);
                 continue;
             }
+            if (game.PlayerColors is not null)
+                game.PlayerColors = CleanColors(game.PlayerColors);
             if (game.Tag.Length == 0)
                 game.Tag = game.Name;
             if (game.Short.Length == 0)
@@ -233,6 +289,13 @@ public sealed class GameCatalog
 
     private static bool WrongArmies(List<ArmyInfo> armies) =>
         armies.Count == 0 || armies.Any(a => a.Template < 0 || string.IsNullOrWhiteSpace(a.Name)) || armies.DistinctBy(a => a.Template).Count() != armies.Count;
+
+    private static bool WrongColors(List<PlayerColor> colors) =>
+        colors.Any(c => c is null || c.Hex is not { Length: 7 } || c.Hex[0] != '#' || !c.Hex.Skip(1).All(char.IsAsciiHexDigit) || c.Name is null || c.Name.Length > 64);
+
+    /// <summary>The colors of a list that WrongColors passed, as the lobby keeps them: upper-case hex, trimmed names; null for none.</summary>
+    private static List<PlayerColor>? CleanColors(List<PlayerColor> colors) =>
+        colors.Count == 0 ? null : colors.Select(c => new PlayerColor(c.Hex.ToUpperInvariant(), c.Name.Trim())).ToList();
 
     /// <summary>
     /// What the build of a mod that the site gives out says of itself, over games.json: its size from the index of its
@@ -289,6 +352,11 @@ public sealed class GameCatalog
             game.Hide = manifest.Hide;
         if (manifest.Armies is not null && !WrongArmies(manifest.Armies))
             game.Armies = manifest.Armies.Select(a => new ArmyInfo(a.Template, a.Name)).ToList();
+        // The colors of the build: its own, or none for Zero Hour's (an empty list). A manifest of before names none.
+        if (manifest.Colors is not null && WrongColors(manifest.Colors))
+            log.LogWarning("Game {Game}: the colors of {File} are not #RRGGBB with a name: the lobby offers those of games.json", game.Id, path);
+        else if (manifest.Colors is not null)
+            game.PlayerColors = manifest.Colors;
         if (manifest.MapsFile.Length > 0 && Path.GetFileName(manifest.MapsFile) == manifest.MapsFile && File.Exists(Path.Combine(folder, manifest.MapsFile)))
             game.MapsFile = Path.Combine(folder, manifest.MapsFile);
         log.LogInformation("Game {Game}: build {Version} of {File}", game.Id, index.Version, path);
@@ -316,7 +384,8 @@ public sealed class GameCatalog
         new(game.Id, game.Name, game.Tag, game.Short, game.Tagline, game.Version, game.Byline, game.Description, game.Status, game.Size,
             game.DataChecksum, game.Index, game.Default, game.Ladder, game.Year, game.Authors, game.CreditsNote, game.Links, game.Source,
             game.Needs, game.Permission, game.Colors!, game.ArmyList, maps, playingNow, rooms, thisWeek,
-            Icon: game.Icon.Length > 0 && game.Icon.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') && !game.Icon.StartsWith('.') ? game.Icon : "");
+            Icon: game.Icon.Length > 0 && game.Icon.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') && !game.Icon.StartsWith('.') ? game.Icon : "",
+            PlayerColors: game.ColorList);
 }
 
 /// <summary>The games for the page (LobbyRoutes.Games), with how many play each now and played it this week.</summary>

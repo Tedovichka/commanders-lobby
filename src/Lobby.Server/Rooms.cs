@@ -237,7 +237,10 @@ public sealed class Room
 /// <summary>Rooms live in memory: a restart of the service closes them, games keep running.</summary>
 public sealed class RoomManager
 {
-    /// <summary>The game has 8 colors from Multiplayer.ini and 24 of its own, for 32 players.</summary>
+    /// <summary>
+    /// The last color of Zero Hour: 8 from Multiplayer.ini and 24 that the engine adds, for 32 players. A game whose mod has
+    /// colors of its own has those in their place (GameEntry.ColorCount).
+    /// </summary>
     public const int MaxColor = 31;
     public const int MaxTeam = 3;
 
@@ -477,8 +480,10 @@ public sealed class RoomManager
         }
         if (change.Color is int color)
         {
-            if (color < -1 || color > MaxColor)
-                throw new LobbyException("invalid_color", "Colors are -1 for random or 0 to 7.");
+            // A color is a place in the list of the room's game, which a mod may have of its own.
+            int colors = room.Game.ColorCount;
+            if (color < -1 || color >= colors)
+                throw new LobbyException("invalid_color", $"Colors are -1 for random or 0 to {colors - 1}.");
             if (color >= 0 && room.Participants.Any(p => p != slot && p.Color == color))
                 throw new LobbyException("color_taken", "Another player has this color.");
             slot.Color = color;
