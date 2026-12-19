@@ -167,7 +167,8 @@ public static class NodeGameConfig
     private static readonly HashSet<string> LobbyKeys = new(StringComparer.Ordinal)
     {
         "gameOptions", "broadcastToken", "spectatorDelaySeconds", "rejoinWindowSeconds", "waitForPlayersSeconds", "fakeLatencyMinMs", "fakeLatencyMaxMs",
-        "logicFramesPerSecond", "voteWaitSeconds", "pauseSeconds", "pauseRequestSeconds", "lostAfterSeconds", "timeoutSeconds", "timeScale",
+        "logicFramesPerSecond", "voteWaitSeconds", "pauseSeconds", "soloPauseSeconds", "pauseRequestSeconds", "lostAfterSeconds", "timeoutSeconds",
+        "timeScale",
     };
 
     /// <summary>The lines of the lobby that the node keeps; dropped gets the keys of the others. Throws InvalidOperationException

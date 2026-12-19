@@ -288,3 +288,19 @@ test('the pixel ratio of the page goes to the game in hundredths, little end fir
     window.window = before;
   }
 });
+
+// The pause of a match of one human against bots: the game adds solo=1 to its waiting lines, and the page shows it
+// without the countdown of its day. Games before it send none, nor do the pauses of two or more.
+test('A solo pause comes with solo=1, others without', () => {
+  const ToLobbyWaiting = 12;
+  frontend.matchStarting(ticket(MATCH_1));
+  frontend.engineMatchStarted({ matchId: MATCH_1 });
+  frontend.receive(ToLobbyWaiting, encode('vote=1\npaused=0\t86399\t0\t1\t0\tPlayer\nsolo=1\n'));
+  assert.equal(frontend.get().waiting?.solo, true);
+  assert.equal(frontend.get().waiting?.paused?.secondsLeft, 86399);
+  assert.equal(frontend.get().waiting?.paused?.name, 'Player');
+  assert.deepEqual(frontend.get().waiting?.players, []);
+  frontend.receive(ToLobbyWaiting, encode('vote=1\npaused=0\t59\t0\t2\t0\tPlayer\n'));
+  assert.equal(frontend.get().waiting?.solo, false);
+  assert.equal(frontend.get().waiting?.paused?.secondsLeft, 59);
+});

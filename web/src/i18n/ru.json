@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "команда {0}",
  "MatchPlayers.Title": "ИГРОКИ ПАРТИИ",
  "Waiting.Paused": "Пауза по просьбе {0}: осталось {1}.",
+ "Waiting.PausedSolo": "Пауза по просьбе {0}: до продолжения.",
  "Waiting.Resume": "Продолжить · {0}/{1}",
  "MatchMenu.RequestPause": "Попросить паузу",
  "MatchMenu.PauseAsks": "{0} просит паузу · {1}/{2} · {3} с",

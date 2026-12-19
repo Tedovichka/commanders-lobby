@@ -473,6 +473,83 @@ public sealed class BotTests : IClassFixture<LobbyFactory>
         await hub.InvokeAsync<RoomInfo>(LobbyMethods.JoinRoom, otherRoom.Id, null);
     }
 
+    /// <summary>The status of a match of the player in slot 0 against the bot in slot 1, or with a second person in slot 1.</summary>
+    private static string HeldStatus(string state, int pauseSecondsLeft, bool connected, bool waiting, bool secondPerson = false) =>
+        $"{{\"state\":\"{state}\",\"logicFrame\":900,\"gameOver\":false,\"pauseSecondsLeft\":{pauseSecondsLeft},\"spectators\":0," +
+        $"\"slots\":[{{\"slot\":0,\"connected\":{(connected ? "true" : "false")},\"lost\":false,\"waiting\":{(waiting ? "true" : "false")},\"inGame\":true}}" +
+        (secondPerson ? ",{\"slot\":1,\"connected\":true,\"lost\":false,\"waiting\":false,\"inGame\":true}" : "") +
+        "],\"players\":[{\"slot\":0},{\"slot\":1}]}";
+
+    // The game server keeps the solo pause of a match of one person against bots up to a day, and waits for him while
+    // his game is closed. A new match of his ends it, as if he gave it up, instead of keeping him out for that day.
+    [Fact]
+    public async Task ANewMatchOfThePlayerEndsHisMatchAgainstBotsThatWaitsForHim()
+    {
+        AuthResponse player = await _factory.RegisterAsync("HeldSolo");
+        await using HubConnection hub = await _factory.ConnectAsync(player.Token);
+        TaskCompletionSource<GameTicket> first = Wait.On<GameTicket>(hub, nameof(ILobbyClient.GameStarting));
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("Held", "tournament-tundra", "local", null, null));
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.SetBot, 1, BotDifficulty.Easy);
+        await hub.InvokeAsync<Guid>(LobbyMethods.StartGame);
+        GameTicket held = await Wait.ForAsync(first);
+        Assert.Equal(0, held.Slot);
+        (_, string directory) = _factory.Launcher.Launches.Last();
+
+        // While his game is connected, the match holds him.
+        TaskCompletionSource<MatchInfo> running = Wait.On<MatchInfo>(hub, nameof(ILobbyClient.MatchChanged), m => m.Id == held.MatchId && m.State == MatchState.Running);
+        File.WriteAllText(Path.Combine(directory, "server.status.json"), HeldStatus("running", 0, connected: true, waiting: false));
+        await Wait.ForAsync(running);
+        HubException playing = await Assert.ThrowsAsync<HubException>(() =>
+            hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("Early", "tournament-tundra", "local", null, null)));
+        Assert.Contains("in_match", playing.Message);
+
+        // He closed his game during the solo pause: the match waits for him the rest of the day, and he may go back.
+        TaskCompletionSource<MatchInfo> paused = Wait.On<MatchInfo>(hub, nameof(ILobbyClient.MatchChanged), m => m.Id == held.MatchId && m.State == MatchState.Paused);
+        File.WriteAllText(Path.Combine(directory, "server.status.json"), HeldStatus("paused", 86000, connected: false, waiting: true));
+        await Wait.ForAsync(paused);
+        LobbyState state = await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState);
+        Assert.Equal(held.MatchId, state.ActiveGame?.MatchId);
+        Assert.Equal(86000, state.RejoinSeconds);
+        Assert.False(File.Exists(Path.Combine(directory, "server.cfg.leave")));
+
+        // He opens a room for a new match instead, and starts it: the held one ends as if he gave it up in the lobby.
+        TaskCompletionSource<GameTicket> second = Wait.On<GameTicket>(hub, nameof(ILobbyClient.GameStarting));
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("Anew", "tournament-tundra", "local", null, null));
+        Assert.False(File.Exists(Path.Combine(directory, "server.cfg.leave")));
+        await hub.InvokeAsync<RoomInfo>(LobbyMethods.SetBot, 1, BotDifficulty.Easy);
+        await hub.InvokeAsync<Guid>(LobbyMethods.StartGame);
+        GameTicket next = await Wait.ForAsync(second);
+        Assert.NotEqual(held.MatchId, next.MatchId);
+        Assert.Equal("0", File.ReadAllText(Path.Combine(directory, "server.cfg.leave")).Trim());
+        Assert.Equal(next.MatchId, (await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState)).ActiveGame?.MatchId);
+    }
+
+    // A match of two people waits for the one whose game closed, as before: he goes back to it or gives it up himself.
+    [Fact]
+    public async Task AMatchOfTwoPeopleThatWaitsForOneStillHoldsHim()
+    {
+        AuthResponse host = await _factory.RegisterAsync("HeldHost");
+        AuthResponse guest = await _factory.RegisterAsync("HeldGuest");
+        await using HubConnection hostHub = await _factory.ConnectAsync(host.Token);
+        await using HubConnection guestHub = await _factory.ConnectAsync(guest.Token);
+        RoomInfo room = await hostHub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("HeldTwo", "tournament-tundra", "local", null, null));
+        await guestHub.InvokeAsync<RoomInfo>(LobbyMethods.JoinRoom, room.Id, null);
+        await guestHub.InvokeAsync<RoomInfo>(LobbyMethods.SetReady, true);
+        TaskCompletionSource<GameTicket> ticket = Wait.On<GameTicket>(hostHub, nameof(ILobbyClient.GameStarting));
+        await hostHub.InvokeAsync<Guid>(LobbyMethods.StartGame);
+        GameTicket game = await Wait.ForAsync(ticket);
+        Assert.Equal(0, game.Slot);
+        (_, string directory) = _factory.Launcher.Launches.Last();
+
+        TaskCompletionSource<MatchInfo> paused = Wait.On<MatchInfo>(hostHub, nameof(ILobbyClient.MatchChanged), m => m.Id == game.MatchId && m.State == MatchState.Paused);
+        File.WriteAllText(Path.Combine(directory, "server.status.json"), HeldStatus("paused", 150, connected: false, waiting: true, secondPerson: true));
+        await Wait.ForAsync(paused);
+        HubException create = await Assert.ThrowsAsync<HubException>(() =>
+            hostHub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("Elsewhere", "tournament-tundra", "local", null, null)));
+        Assert.Contains("in_match", create.Message);
+        Assert.False(File.Exists(Path.Combine(directory, "server.cfg.leave")));
+    }
+
     [Fact]
     public async Task BotsPlayButLeaveRatingsAlone()
     {
@@ -1324,6 +1401,7 @@ public sealed class SettingsFactory : LobbyFactory
         builder.UseSetting("Lobby:VoteWaitSeconds", "10");
         builder.UseSetting("Lobby:LostAfterSeconds", "3");
         builder.UseSetting("Lobby:TimeoutSeconds", "6");
+        builder.UseSetting("Lobby:SoloPauseSeconds", "30");
         // A time scale without TestGames, as by mistake on the lobby of the players: the games stay in real time.
         builder.UseSetting("Lobby:GameServer:TimeScale", "4");
     }
@@ -1362,6 +1440,7 @@ public sealed class SettingsTests : IClassFixture<SettingsFactory>
         Assert.Contains("voteWaitSeconds=10", lines);
         Assert.Contains("lostAfterSeconds=3", lines);
         Assert.Contains("timeoutSeconds=6", lines);
+        Assert.Contains("soloPauseSeconds=30", lines);
         Assert.DoesNotContain(lines, l => l.StartsWith("pauseSeconds=", StringComparison.Ordinal) || l.StartsWith("pauseRequestSeconds=", StringComparison.Ordinal));
         Assert.Equal(20, game.RejoinWindowSeconds);
         Assert.Equal(10, game.VoteWaitSeconds);

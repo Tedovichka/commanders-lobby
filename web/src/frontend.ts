@@ -48,7 +48,9 @@ export interface WaitingPlayer {
 /** A pause that a player asked for, or the one the players agreed to. */
 export interface PauseVote { by: number; name: string; secondsLeft: number; votes: number; needed: number; mine: boolean }
 
-export interface WaitingState { canVote: boolean; players: WaitingPlayer[]; request: PauseVote | null; paused: PauseVote | null }
+/** solo: the pause of a match of one human against bots, which lasts until he goes on; its secondsLeft are how long the
+ *  server keeps the match at most (a day), no countdown to show. */
+export interface WaitingState { canVote: boolean; players: WaitingPlayer[]; request: PauseVote | null; paused: PauseVote | null; solo: boolean }
 
 export const isPaused = (state: WaitingState | null) => !!state && (state.players.length > 0 || state.paused !== null);
 
@@ -91,7 +93,7 @@ function parsePause(line: string): PauseVote | null {
   return { by: Number(f[0]), secondsLeft: Number(f[1]), votes: Number(f[2]), needed: Number(f[3]), mine: Number(f[4]) !== 0, name: f.slice(5).join('\t') };
 }
 
-/** ParseWaiting of GameFrontend: "vote=1", then a line for each player, request= and paused=. */
+/** ParseWaiting of GameFrontend: "vote=1", then a line for each player, request= and paused=, solo=1 for a solo pause. */
 function parseWaiting(payload: Uint8Array): WaitingState | null {
   const lines = text.decode(payload).split('\n').filter((l) => l.length > 0);
   if (lines.length < 2)
@@ -99,7 +101,12 @@ function parseWaiting(payload: Uint8Array): WaitingState | null {
   const players: WaitingPlayer[] = [];
   let request: PauseVote | null = null;
   let paused: PauseVote | null = null;
+  let solo = false;
   for (const line of lines.slice(1)) {
+    if (line === 'solo=1') {
+      solo = true;
+      continue;
+    }
     if (line.startsWith('request=')) {
       request = parsePause(line.slice('request='.length));
       continue;
@@ -117,7 +124,7 @@ function parseWaiting(payload: Uint8Array): WaitingState | null {
       myKick: (mine & 1) !== 0, myWait: (mine & 2) !== 0, waitNeeded: Number(f[6]), waited: Number(f[7]), color: f[8], name: f.slice(9).join('\t'),
     });
   }
-  return players.length === 0 && request === null && paused === null ? null : { canVote: lines[0] === 'vote=1', players, request, paused };
+  return players.length === 0 && request === null && paused === null ? null : { canVote: lines[0] === 'vote=1', players, request, paused, solo };
 }
 
 function parseSettings(payload: Uint8Array): Record<string, number> {

@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "队伍 {0}",
  "MatchPlayers.Title": "对局中的玩家",
  "Waiting.Paused": "{0} 暂停了游戏：剩余 {1}。",
+ "Waiting.PausedSolo": "{0} 暂停了游戏，直到继续。",
  "Waiting.Resume": "继续 · {0}/{1}",
  "MatchMenu.RequestPause": "请求暂停",
  "MatchMenu.PauseAsks": "{0} 请求暂停 · {1}/{2} · {3} 秒",

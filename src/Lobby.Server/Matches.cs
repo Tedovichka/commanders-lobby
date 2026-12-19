@@ -514,7 +514,7 @@ public sealed class MatchManager
     {
         "port", "bindAddress", "gameOptions", "broadcast", "broadcastToken", "spectatorDelaySeconds", "rejoinWindowSeconds",
         "waitForPlayersSeconds", "logicFramesPerSecond", "statusFile", "fakeLatencyMinMs", "fakeLatencyMaxMs", "node", "scenario", "replay",
-        "voteWaitSeconds", "pauseSeconds", "pauseRequestSeconds", "lostAfterSeconds", "timeoutSeconds", "timeScale",
+        "voteWaitSeconds", "pauseSeconds", "soloPauseSeconds", "pauseRequestSeconds", "lostAfterSeconds", "timeoutSeconds", "timeScale",
     };
 
     /// <summary>The times faster than the real time that the games of a test stand run (GameServerOptions.TimeScale); 1
@@ -632,6 +632,11 @@ public sealed class MatchManager
 
         Guid matchId = Guid.NewGuid();
         var playerTokens = players.Where(p => !p.IsBot).Select(p => (p.UserId, p.Login, p.Slot, NewToken())).ToList();
+
+        // A person whose match against bots holds him while he is away (a solo pause keeps it up to a day, a lost
+        // connection its rejoin window) starts anew: that match ends first, as if he gave it up, and frees its server.
+        foreach (var player in playerTokens)
+            await EndHeldSoloAsync(player.UserId);
 
         int port = 0;
         string? node;
@@ -1029,7 +1034,8 @@ public sealed class MatchManager
         text.AppendLine(CultureInfo.InvariantCulture, $"rejoinWindowSeconds={_options.RejoinWindowSeconds}");
         text.AppendLine(CultureInfo.InvariantCulture, $"waitForPlayersSeconds={_options.WaitForPlayersSeconds}");
         foreach ((string key, int? seconds) in new[] { ("voteWaitSeconds", _options.VoteWaitSeconds), ("pauseSeconds", _options.PauseSeconds),
-            ("pauseRequestSeconds", _options.PauseRequestSeconds), ("lostAfterSeconds", _options.LostAfterSeconds), ("timeoutSeconds", _options.TimeoutSeconds) })
+            ("soloPauseSeconds", _options.SoloPauseSeconds), ("pauseRequestSeconds", _options.PauseRequestSeconds), ("lostAfterSeconds", _options.LostAfterSeconds),
+            ("timeoutSeconds", _options.TimeoutSeconds) })
         {
             if (seconds is int value)
                 text.AppendLine(CultureInfo.InvariantCulture, $"{key}={value}");
@@ -1187,7 +1193,10 @@ public sealed class MatchManager
     /// The player gives up the match he is still in while his game is closed: a surrender, which the game server
     /// reads from server.cfg.leave in the folder of the game, here or on its node. False: he is in none.
     /// </summary>
-    public async Task<bool> AbandonAsync(Guid userId)
+    public Task<bool> AbandonAsync(Guid userId) => AbandonAsync(userId, null);
+
+    /// <summary>AbandonAsync of the match with this id only, when it is given.</summary>
+    private async Task<bool> AbandonAsync(Guid userId, Guid? onlyMatch)
     {
         string? node;
         string directory;
@@ -1195,7 +1204,8 @@ public sealed class MatchManager
         Guid matchId;
         lock (_lock)
         {
-            ActiveMatch? match = _active.Values.FirstOrDefault(m => IsPlayable(m) && !m.Abandoned.Contains(userId) && m.Players.Any(p => p.UserId == userId));
+            ActiveMatch? match = _active.Values.FirstOrDefault(m => IsPlayable(m) && !m.Abandoned.Contains(userId) && m.Players.Any(p => p.UserId == userId)
+                && (onlyMatch is null || m.Id == onlyMatch));
             if (match is null)
                 return false;
             match.Abandoned.Add(userId);
@@ -1207,6 +1217,40 @@ public sealed class MatchManager
         else
             WriteLeave(directory, slot);
         return true;
+    }
+
+    /// <summary>
+    /// The match of one person against bots that holds him while he is away: it runs or is paused (not one that starts,
+    /// whose game may still load), and the last status has his game not connected. The game server keeps a solo pause up
+    /// to a day, and a new match of his ends it (StartAsync) instead of refusing him; a match of more people, or one whose
+    /// game is still connected, keeps refusing him (in_match, player_in_match). Under the lock.
+    /// </summary>
+    private ActiveMatch? HeldSoloMatch(Guid userId) =>
+        _active.Values.FirstOrDefault(m => m.State is MatchState.Running or MatchState.Paused && m.HasBots && m.Players.Count == 1
+            && m.Players[0].UserId == userId && !m.Abandoned.Contains(userId) && !m.Out.Contains(userId)
+            && m.LastStatus?.Slots.FirstOrDefault(s => s.Slot == m.Players[0].Slot) is { Connected: false, InGame: true, Defeated: false });
+
+    /// <summary>The player is held only by a match of his alone against bots while his game is closed: he may take a
+    /// room, and the start of his next match ends that one.</summary>
+    public bool InHeldSoloMatch(Guid userId)
+    {
+        lock (_lock)
+            return HeldSoloMatch(userId) is not null;
+    }
+
+    /// <summary>The held match of the player alone against bots ends, as if he gave it up in the lobby: he loses it, and
+    /// its game server stops once the status has him out. False: he has none.</summary>
+    private async Task<bool> EndHeldSoloAsync(Guid userId)
+    {
+        Guid matchId;
+        lock (_lock)
+        {
+            if (HeldSoloMatch(userId) is not ActiveMatch held)
+                return false;
+            matchId = held.Id;
+        }
+        _log.LogInformation("Player {User} starts a new match: his match {Match} against bots, which waited for him, ends", userId, matchId);
+        return await AbandonAsync(userId, matchId);
     }
 
     /// <summary>The slot of a player who gave the game up, for its game server, which reads server.cfg.leave every second.</summary>

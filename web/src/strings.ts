@@ -247,6 +247,7 @@ export const strings: Record<string, string> = {
   "MatchPlayers.Team": "team {0}",
   "MatchPlayers.Title": "PLAYERS IN THE MATCH",
   "Waiting.Paused": "Paused by {0}: {1} left.",
+  "Waiting.PausedSolo": "Paused by {0} until resumed.",
   "Waiting.Resume": "Resume · {0}/{1}",
   "MatchMenu.RequestPause": "Request pause",
   "MatchMenu.PauseAsks": "{0} asks for a pause · {1}/{2} · {3} s",

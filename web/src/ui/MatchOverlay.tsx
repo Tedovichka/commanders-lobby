@@ -435,7 +435,9 @@ function MatchWaiting() {
   if (!state)
     return null;
   const paused = state.paused;
-  const note = paused ? f('Waiting.Paused', paused.name, clock(paused.secondsLeft)) : state.canVote ? t('Waiting.Text') : t('Waiting.Spectator');
+  // The pause of a solo match lasts until its player goes on: the server keeps it a day at most, no countdown.
+  const note = paused ? (state.solo ? f('Waiting.PausedSolo', paused.name) : f('Waiting.Paused', paused.name, clock(paused.secondsLeft)))
+    : state.canVote ? t('Waiting.Text') : t('Waiting.Spectator');
   const showResume = !!paused && state.canVote;
   return (
     <div className="overlay-page">

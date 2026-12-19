@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "команда {0}",
  "MatchPlayers.Title": "ГРАВЦІ В МАТЧІ",
  "Waiting.Paused": "Пауза від {0}: залишилося {1}.",
+ "Waiting.PausedSolo": "Пауза від {0}: до продовження.",
  "Waiting.Resume": "Продовжити · {0}/{1}",
  "MatchMenu.RequestPause": "Попросити паузу",
  "MatchMenu.PauseAsks": "{0} просить паузу · {1}/{2} · {3} с",

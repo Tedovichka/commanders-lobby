@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "drużyna {0}",
  "MatchPlayers.Title": "GRACZE W MECZU",
  "Waiting.Paused": "Pauza gracza {0}: zostało {1}.",
+ "Waiting.PausedSolo": "Pauza gracza {0} do wznowienia.",
  "Waiting.Resume": "Wznów · {0}/{1}",
  "MatchMenu.RequestPause": "Poproś o pauzę",
  "MatchMenu.PauseAsks": "{0} prosi o pauzę · {1}/{2} · {3} s",

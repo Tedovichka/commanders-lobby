@@ -103,7 +103,8 @@ public sealed partial class ShellViewModel : ViewModelBase
             if (_rejoinUntil is not DateTime until)
                 return Loc.T("Shell.RejoinRunning");
             int seconds = Math.Max(0, (int)Math.Ceiling((until - DateTime.UtcNow).TotalSeconds));
-            return Loc.F("Shell.RejoinLeft", $"{seconds / 60}:{seconds % 60:00}");
+            // With hours: the solo pause of a match of one player against bots keeps his match up to a day.
+            return Loc.F("Shell.RejoinLeft", seconds >= 3600 ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}" : $"{seconds / 60}:{seconds % 60:00}");
         }
     }
 

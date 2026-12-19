@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "équipe {0}",
  "MatchPlayers.Title": "JOUEURS DE LA PARTIE",
  "Waiting.Paused": "Mise en pause par {0} : il reste {1}.",
+ "Waiting.PausedSolo": "Mise en pause par {0} jusqu'à la reprise.",
  "Waiting.Resume": "Reprendre · {0}/{1}",
  "MatchMenu.RequestPause": "Demander une pause",
  "MatchMenu.PauseAsks": "{0} demande une pause · {1}/{2} · {3} s",

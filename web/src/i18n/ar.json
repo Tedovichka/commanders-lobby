@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "الفريق {0}",
  "MatchPlayers.Title": "اللاعبون في المباراة",
  "Waiting.Paused": "أوقف {0} اللعبة مؤقتًا: بقي {1}.",
+ "Waiting.PausedSolo": "أوقف {0} اللعبة مؤقتًا حتى الاستئناف.",
  "Waiting.Resume": "استئناف · {0}/{1}",
  "MatchMenu.RequestPause": "طلب إيقاف مؤقت",
  "MatchMenu.PauseAsks": "يطلب {0} إيقافًا مؤقتًا · {1}/{2} · {3} ث",

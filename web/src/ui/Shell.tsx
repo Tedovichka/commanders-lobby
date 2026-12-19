@@ -327,6 +327,13 @@ function TopBar({ page, go }: { page: Page; go: (page: Page) => void }) {
   );
 }
 
+/** The time left to come back, as 2:05, or with hours as 23:59:05: the solo pause of a match of one player against bots
+ *  keeps his match up to a day. */
+function rejoinClock(seconds: number) {
+  const ss = String(seconds % 60).padStart(2, '0');
+  return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${ss}` : `${Math.floor(seconds / 60)}:${ss}`;
+}
+
 function Banners({ onAbandon }: { onAbandon: () => void }) {
   const view = useLobby();
   const game = useEngine();
@@ -340,7 +347,7 @@ function Banners({ onAbandon }: { onAbandon: () => void }) {
           <div className="grow stack" style={{ gap: 4 }}>
             <span className="h2" style={{ fontSize: 28 }}>{t('Home.InMatch')}</span>
             <span className="muted" style={{ fontSize: 17 }}>
-              {view.rejoinUntil > 0 ? f('Shell.RejoinLeft', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`) : t('Shell.RejoinRunning')}
+              {view.rejoinUntil > 0 ? f('Shell.RejoinLeft', rejoinClock(left)) : t('Shell.RejoinRunning')}
             </span>
           </div>
           <button className="btn danger" style={{ width: 200 }} onClick={onAbandon}>{t('Shell.Abandon')}</button>

@@ -75,6 +75,10 @@ public sealed class LobbyOptions
     /// <summary>The pause that the players agreed to; the server's 60 s when unset.</summary>
     public int? PauseSeconds { get; set; }
 
+    /// <summary>The longest pause of a match of one player against bots, which lasts until he goes on; then the server ends
+    /// the match as one that every player left. The server's day (86400 s) when unset, 5 s to 7 days.</summary>
+    public int? SoloPauseSeconds { get; set; }
+
     /// <summary>The time to agree to a pause that a player asked for; the server's 30 s when unset.</summary>
     public int? PauseRequestSeconds { get; set; }
 

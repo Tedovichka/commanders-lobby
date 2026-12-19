@@ -244,6 +244,7 @@
  "MatchPlayers.Team": "takım {0}",
  "MatchPlayers.Title": "MAÇTAKİ OYUNCULAR",
  "Waiting.Paused": "{0} mola verdi: {1} kaldı.",
+ "Waiting.PausedSolo": "{0} mola verdi: devam edilene kadar.",
  "Waiting.Resume": "Devam et · {0}/{1}",
  "MatchMenu.RequestPause": "Mola iste",
  "MatchMenu.PauseAsks": "{0} mola istiyor · {1}/{2} · {3} sn",

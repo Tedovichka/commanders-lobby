@@ -38,9 +38,10 @@ public sealed class BenchmarkTests : IClassFixture<LobbyFactory>
     {
         var dropped = new List<string>();
         string kept = NodeGameConfig.Filter("gameOptions=US=0;M=00maps/destruction station;MC=0;MS=1;SD=1;C=100;SR=0;SC=10000;O=N;S=X:;\n" +
-            "testFrames=3990\ntestSpeed=1\ndeterministic=1\nwaitForSpectators=1\nspectator0=ABCDEF0123456789\nspectatorDelaySeconds=0\n", null, dropped);
+            "testFrames=3990\ntestSpeed=1\ndeterministic=1\nwaitForSpectators=1\nspectator0=ABCDEF0123456789\nspectatorDelaySeconds=0\nsoloPauseSeconds=30\n", null, dropped);
         Assert.Equal(["testFrames", "testSpeed", "deterministic", "waitForSpectators", "spectator0"], dropped);
         Assert.Contains("spectatorDelaySeconds=0\n", kept);
+        Assert.Contains("soloPauseSeconds=30\n", kept);
         Assert.DoesNotContain("spectator0=", kept);
     }
 }

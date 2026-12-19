@@ -306,10 +306,12 @@ public sealed class LobbyHub : Hub<ILobbyClient>
             throw new LobbyException("elsewhere", "Your lobby is open in another window or app.");
     }
 
-    /// <summary>A player who is still in a match goes back to it or gives it up before he takes a room for the next one.</summary>
+    /// <summary>A player who is still in a match goes back to it or gives it up before he takes a room for the next one.
+    /// A match of his alone against bots that waits for him while his game is closed does not hold him: the start of his
+    /// next match ends it (Matches.StartAsync).</summary>
     private void RefuseWhileInMatch()
     {
-        if (_matches.InMatch(Me))
+        if (_matches.InMatch(Me) && !_matches.InHeldSoloMatch(Me))
             throw new LobbyException("in_match", "You are still in a match: go back to it or abandon it first.");
     }
 
