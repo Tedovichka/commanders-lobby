@@ -24,7 +24,7 @@ export type SlotState = (typeof SlotState)[keyof typeof SlotState];
 export const BotDifficulty = { Easy: 0, Medium: 1, Hard: 2 } as const;
 export type BotDifficulty = (typeof BotDifficulty)[keyof typeof BotDifficulty];
 
-export const MatchState = { Starting: 0, Running: 1, Paused: 2, Finished: 3, Abandoned: 4 } as const;
+export const MatchState = { Starting: 0, Running: 1, Paused: 2, Finished: 3, Abandoned: 4, Saved: 5 } as const;
 export type MatchState = (typeof MatchState)[keyof typeof MatchState];
 
 export const MatchPlayerState = { Playing: 0, Defeated: 1, Lost: 2, Left: 3 } as const;
@@ -117,7 +117,8 @@ export interface GameInfo {
   playerColors?: PlayerColor[] | null;
 }
 
-export interface RoomSettings { startingCash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean; vision: number }
+/** quickEnd: the results show as soon as the game ends, not after the end the game shows (EndShowSeconds of the server). */
+export interface RoomSettings { startingCash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean; vision: number; quickEnd?: boolean }
 /** The starting cash of money that never runs out (RoomSettings.UnlimitedCash of the server). */
 export const UNLIMITED_CASH = -1;
 /** What the players see of the map (RoomVision of the server): the game's fog of war, or everything. */
@@ -166,7 +167,27 @@ export interface RoomInfo {
   slots: SlotInfo[];
   /** The game the room plays, an id of the GameInfo list. */
   game: string;
+  /** The saved game the room plays on from (SavedGameInfo.id): its slots are those of the save, each person's kept for him. */
+  resume?: string | null;
 }
+
+/** A saved game of a match the player played: one a player asked for in the menu of the match, or the autosave of a match
+ *  whose game server went down. Resume makes a room of it. */
+export interface SavedGameInfo {
+  id: string;
+  matchId: string;
+  name: string;
+  mapId: string;
+  mapName: string;
+  game: string;
+  autosave: boolean;
+  /** The time of the game at the save. */
+  seconds: number;
+  savedAt: string;
+  players: SavedGamePlayer[];
+}
+
+export interface SavedGamePlayer { slot: number; name: string; bot: BotDifficulty | null; army: Army; color: number; team: number; defeated: boolean }
 
 export interface CreateRoomRequest { name: string; mapId: string; region: string; password: string | null; settings: RoomSettings | null; preset: RoomPreset; game: string | null }
 export interface SlotChange { army?: Army | null; color?: number | null; team?: number | null; startPosition?: number | null }
@@ -216,6 +237,8 @@ export interface MatchInfo {
   startedAt: string | null;
   canSpectate: boolean;
   game: string;
+  /** The logic frame of the newest save a player asked for, 0 for none; absent from a lobby of before the saves. */
+  lastSaveFrame?: number;
 }
 
 export interface MatchPlayerStatus {
@@ -297,7 +320,23 @@ export const Routes = {
   ping: '/api/ping',
   status: '/api/status',
   mapFile: (mapId: string, name: string) => `/api/maps/${encodeURIComponent(mapId)}/files/${encodeURIComponent(name)}`,
+  replays: '/api/replays',
+  replayFile: (matchId: string) => `/api/replays/${encodeURIComponent(matchId)}/file`,
 } as const;
+
+/** A player of a game with a replay (ReplayPlayer of the service): a person by name, or a bot. */
+export interface ReplayPlayer { name: string; bot: BotDifficulty | null; army: Army; color: number; team: number; result: '' | 'won' | 'lost' }
+
+/** The replay of a game (ReplayInfo of the service); seconds of the game, size in bytes. */
+export interface ReplayInfo {
+  matchId: string; playedAt: string; seconds: number; mapId: string; mapName: string; game: string; players: ReplayPlayer[];
+  complete: boolean; size: number;
+  /** A game server can play it now for a spectator (watchReplay); false from a lobby of before WATCH. */
+  canWatch?: boolean;
+}
+
+/** A page of the list of the replays, and how many the whole list has. */
+export interface ReplayPage { replays: ReplayInfo[]; total: number }
 
 /** A match the player played (RecentMatch of the service): its game and map, and his army, color and team in it. */
 export interface RecentMatch { game: string; mapId: string; army: Army; color: number; team: number }

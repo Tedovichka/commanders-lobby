@@ -47,6 +47,8 @@ public enum MatchState
     Paused,
     Finished,
     Abandoned,
+    /// <summary>Every player agreed to save and exit: no winner, the rating stays, the match plays on from its save.</summary>
+    Saved,
 }
 
 public sealed record RegisterRequest(string Login, string Password);
@@ -209,8 +211,9 @@ public sealed record GameInfo(
 /// <param name="StartingCash">The money of each player at the start, 0 to 250000; UnlimitedCash for money that never runs out.</param>
 /// <param name="Rated">The match moves the ratings; only between people, never with a bot in the room.</param>
 /// <param name="Vision">What the players see of the map: RoomVision.</param>
+/// <param name="QuickEnd">The results show as soon as the game ends, not after the end that the game shows (GameServerOptions.EndShowSeconds).</param>
 public sealed record RoomSettings(int StartingCash = 10000, bool LimitSuperweapons = false, bool AllowSpectators = true, bool SpectatorDelay = true, bool Rated = true,
-    int Vision = RoomVision.Normal)
+    int Vision = RoomVision.Normal, bool QuickEnd = false)
 {
     /// <summary>The starting cash of money that never runs out.</summary>
     public const int UnlimitedCash = -1;
@@ -274,7 +277,8 @@ public sealed record RoomInfo(
     bool InGame,
     RoomSettings Settings,
     IReadOnlyList<SlotInfo> Slots,
-    string Game = GameIds.Default);
+    string Game = GameIds.Default,
+    Guid? Resume = null);
 
 /// <summary>How a new room is filled.</summary>
 public enum RoomPreset
@@ -354,7 +358,8 @@ public sealed record MatchInfo(
     int Spectators,
     DateTimeOffset? StartedAt,
     bool CanSpectate = true,
-    string Game = GameIds.Default);
+    string Game = GameIds.Default,
+    long LastSaveFrame = 0);
 
 public enum MatchPlayerState
 {
@@ -415,6 +420,41 @@ public sealed record MatchResult(Guid MatchId, MatchState State, IReadOnlyList<M
     public const int DefaultTimelineSeconds = 10;
 }
 
+/// <summary>A player of a game with a replay: a person by name, or a bot by difficulty.</summary>
+/// <param name="Team">The team of the game options, -1 for none.</param>
+/// <param name="Result">"won", "lost", or "" when the game did not say.</param>
+public sealed record ReplayPlayer(string Name, BotDifficulty? Bot, Army Army, int Color, int Team, string Result);
+
+/// <summary>The replay of a game, as the list of the replays shows it.</summary>
+/// <param name="PlayedAt">When the game started.</param>
+/// <param name="Seconds">How long the game ran, in seconds of the game.</param>
+/// <param name="Complete">The game server closed the replay at the end of the game; a replay that it was stopped before is cut.</param>
+/// <param name="Size">The bytes of the .rep file.</param>
+/// <param name="CanWatch">A game server can play it now for a spectator (LobbyHub.WatchReplay): one of its build has the game,
+/// and the replay has the notes that its playback needs.</param>
+public sealed record ReplayInfo(Guid MatchId, DateTimeOffset PlayedAt, int Seconds, string MapId, string MapName, string Game,
+    IReadOnlyList<ReplayPlayer> Players, bool Complete, long Size, bool CanWatch = false);
+
+/// <summary>A page of the list of the replays, and how many the whole list has.</summary>
+public sealed record ReplayPage(IReadOnlyList<ReplayInfo> Replays, int Total);
+
+/// <summary>The orders of the list of the replays (?sort=), each the newest, longest or most first unless ?ascending=true.</summary>
+public static class ReplaySort
+{
+    public const string Date = "date";
+    public const string Length = "length";
+    /// <summary>By the name of the map, A to Z first.</summary>
+    public const string Map = "map";
+    /// <summary>By the number of players, bots too.</summary>
+    public const string Players = "players";
+
+    public static readonly IReadOnlyList<string> All = [Date, Length, Map, Players];
+
+    /// <summary>Replays of a page at most (?limit=), and by default.</summary>
+    public const int MaxLimit = 100;
+    public const int DefaultLimit = 50;
+}
+
 /// <summary>Room for new games on the game servers of the lobby: none free means the players wait.</summary>
 /// <param name="FreeGames">New games the game servers take now.</param>
 /// <param name="Servers">The machines that run game servers for the lobby.</param>
@@ -446,6 +486,18 @@ public sealed record LobbyState(
     MatchResult? Result = null);
 
 /// <summary>What the lobby service calls on its clients.</summary>
+/// <summary>
+/// TheSuperHackers @feature tedovichka 21/12/2026 A saved game of a match the player played, which the players of the match can
+/// play on from: a save that a player asked for in the match, or the autosave of a match whose game server went down. Resume
+/// makes a room of the save (RoomInfo.Resume), in which each of its people takes his own place.
+/// </summary>
+/// <param name="Seconds">The time of the game at the save.</param>
+public sealed record SavedGameInfo(Guid Id, Guid MatchId, string Name, string MapId, string MapName, string Game, bool Autosave, int Seconds,
+    DateTimeOffset SavedAt, IReadOnlyList<SavedGamePlayer> Players);
+
+/// <summary>A player of a saved game: a person by login, or a bot.</summary>
+public sealed record SavedGamePlayer(int Slot, string Name, BotDifficulty? Bot, Army Army, int Color, int Team, bool Defeated);
+
 public interface ILobbyClient
 {
     Task RoomsChanged(IReadOnlyList<RoomInfo> rooms);
@@ -508,8 +560,14 @@ public static class LobbyRoutes
     public const string GameTunnel = "/play/{matchId:guid}";
     /// <summary>The WebSocket that a page in a room opens the same way to see that its game would get through.</summary>
     public const string ConnectionProbe = "/play/probe";
+    /// <summary>The ReplayPage of the replays of all games, anyone may ask; ?mine=true for the games of the player signed in.</summary>
+    public const string Replays = "/api/replays";
+    /// <summary>The .rep file of a game, anyone may download it.</summary>
+    public const string ReplayFile = "/api/replays/{matchId:guid}/file";
 
     public static string MapFileUrl(string mapId, string name) => $"/api/maps/{Uri.EscapeDataString(mapId)}/files/{Uri.EscapeDataString(name)}";
+
+    public static string ReplayFileUrl(Guid matchId) => $"/api/replays/{matchId:N}/file";
 
     public static string GameTunnelUrl(Guid matchId, string token) => $"/play/{matchId:N}?token={Uri.EscapeDataString(token)}";
 }
@@ -526,6 +584,7 @@ public static class LobbyMethods
     public const string SetReady = "SetReady";
     public const string StartGame = "StartGame";
     public const string Spectate = "Spectate";
+    public const string WatchReplay = "WatchReplay";
     public const string Rejoin = "Rejoin";
     public const string SetBot = "SetBot";
     public const string ChangeBot = "ChangeBot";
@@ -544,6 +603,9 @@ public static class LobbyMethods
     public const string GetRecentPlay = "GetRecentPlay";
     public const string GetFavoriteMaps = "GetFavoriteMaps";
     public const string SetFavoriteMap = "SetFavoriteMap";
+    public const string GetSavedGames = "GetSavedGames";
+    public const string ResumeSavedGame = "ResumeSavedGame";
+    public const string DeleteSavedGame = "DeleteSavedGame";
 }
 
 public static class ChatChannels

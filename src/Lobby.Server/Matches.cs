@@ -188,6 +188,14 @@ public sealed class GameStatus
     public List<GamePlayerStatus> Players { get; set; } = new();
     /// <summary>How the server kept up since its last status; null before the game runs and from servers before engine b7be8061.</summary>
     public GamePerf? Perf { get; set; }
+    /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The saves of the game so far (SavedGames); null from servers before them.</summary>
+    public List<GameSaveStatus>? Saves { get; set; }
+    /// <summary>The logic frame of the save that the game went on from, 0 for a game from its start.</summary>
+    public long LoadedFrame { get; set; }
+    /// <summary>Every player agreed to save and exit: the save the match ended in, which ends it as saved; null otherwise.</summary>
+    public string? SavedExit { get; set; }
+    /// <summary>How the playback of a replay plays (ServerReplay::statusJson); null for a match, and from servers before it.</summary>
+    public GamePlaybackStatus? Playback { get; set; }
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -215,6 +223,18 @@ public sealed class GameStatus
             return null;
         }
     }
+}
+
+/// <summary>The playback of a replay: where it is, how it plays, and whether it goes back, which it does with snapshots.</summary>
+public sealed class GamePlaybackStatus
+{
+    public long Frame { get; set; }
+    public long Length { get; set; }
+    public int Speed { get; set; }
+    public bool Paused { get; set; }
+    public bool Ended { get; set; }
+    public bool Seeking { get; set; }
+    public bool Back { get; set; }
 }
 
 /// <summary>A game server since its last status: the real seconds, the logic frames stepped in them, the work of its frames.</summary>
@@ -287,11 +307,18 @@ public interface IGameServerLauncher
 public sealed class ProcessGameServerLauncher : IGameServerLauncher
 {
     private readonly GameServerOptions _options;
-    private readonly ILogger<ProcessGameServerLauncher> _log;
+    private readonly ILogger _log;
 
     public ProcessGameServerLauncher(IOptions<LobbyOptions> options, ILogger<ProcessGameServerLauncher> log)
     {
         _options = options.Value.GameServer;
+        _log = log;
+    }
+
+    /// <summary>The game servers of these options, as those of an older release of a node (GameServerOptions.WithCommand).</summary>
+    public ProcessGameServerLauncher(GameServerOptions options, ILogger log)
+    {
+        _options = options;
         _log = log;
     }
 
@@ -376,7 +403,7 @@ public static class Ratings
 }
 
 /// <summary>Starts games on game servers, here or on game nodes, follows them through their status files, and records their results.</summary>
-public sealed class MatchManager
+public sealed partial class MatchManager
 {
     private sealed class ActiveMatch
     {
@@ -408,6 +435,14 @@ public sealed class MatchManager
 
         /// <summary>The people who are out of the match while others play on, who were given their own ending.</summary>
         public HashSet<Guid> Out { get; } = new();
+        /// <summary>The results show as soon as the game ends (RoomSettings.QuickEnd).</summary>
+        public bool QuickEnd { get; init; }
+        /// <summary>When the lobby first saw the game end, whose end shows on to the people who watch it (EndShowSeconds).</summary>
+        public DateTime? EndSeenAt { get; set; }
+        /// <summary>The status in which the lobby first saw the game end: the result of the match, whatever comes after it.</summary>
+        public GameStatus? EndStatus { get; set; }
+        /// <summary>When the lobby first saw each person out of the game while others play on, before his own ending.</summary>
+        public Dictionary<Guid, DateTime> OutSeenAt { get; } = new();
         /// <summary>The numbers of the score screen of every slot through the game, for the charts of the results.</summary>
         public Dictionary<int, List<PlayerStats>> Timeline { get; } = new();
         public long NextSampleFrame { get; set; }
@@ -416,6 +451,13 @@ public sealed class MatchManager
         public double ServerTarget { get; set; }
         /// <summary>The status of the last sample, so that one read twice counts once.</summary>
         public (long Frame, double Seconds) LastServerSample { get; set; }
+        /// <summary>The replay it plays for its spectator (Playbacks.cs); null for a match of players.</summary>
+        public Guid? ReplayId { get; init; }
+        public bool IsPlayback => ReplayId is not null;
+        /// <summary>The game server of the playback was told that its spectator watches.</summary>
+        public bool Watched { get; set; }
+        /// <summary>When the relay last had a spectator of the playback.</summary>
+        public DateTime? LastWatchedAt { get; set; }
         public required List<(Guid UserId, string Login, int Slot, string Token)> Players { get; init; }
         /// <summary>The token of the broadcast for spectators. Null: the host lets nobody watch.</summary>
         public required string? BroadcastToken { get; init; }
@@ -428,6 +470,12 @@ public sealed class MatchManager
         public DateTime? StartedAt { get; set; }
         public MatchState State { get; set; } = MatchState.Starting;
         public GameStatus? LastStatus { get; set; }
+        /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The save it goes on from (SavedResume.RelativePath), or null.</summary>
+        public string? ResumeFrom { get; init; }
+        /// <summary>The logic frame of its newest save that a player asked for, 0 for none: the menu of the match shows it.</summary>
+        public long LastSaveFrame { get; set; }
+        /// <summary>The saves of the last status that went into the database, so that the same ones are not read twice.</summary>
+        public string SavesNoted { get; set; } = "";
 
         public string StatusPath => Path.Combine(Directory, "server.status.json");
     }
@@ -446,6 +494,8 @@ public sealed class MatchManager
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, (MatchResult Result, DateTime At)> _recentResults = new();
     private static readonly TimeSpan RecentResultTime = TimeSpan.FromMinutes(10);
     private ServerCapacity? _capacity;
+    /// <summary>A client read room for new games other than the last that all were told (Capacity): the next look tells all.</summary>
+    private bool _capacityToldOtherwise;
     private readonly IServiceScopeFactory _scopes;
     private readonly Catalog _catalog;
     private readonly GameCatalog _games;
@@ -459,13 +509,16 @@ public sealed class MatchManager
     private readonly ILogger<MatchManager> _log;
 
     private readonly DirectEndpoint _direct;
+    /// <summary>The replays that WATCH plays (Playbacks.cs).</summary>
+    private readonly ReplayStore? _replays;
     /// <summary>The lines of the settings of a stand, the same for each server.cfg.</summary>
     private readonly string _settingLines;
 
     public MatchManager(IServiceScopeFactory scopes, IGameServerLauncher launcher, IHubContext<LobbyHub, ILobbyClient> hub,
         IOptions<LobbyOptions> options, TimeProvider time, ILogger<MatchManager> log, Catalog catalog, GameCatalog games, BroadcastRelay relay,
-        NodeRegistry nodes, ActiveClients clients, DirectEndpoint? direct = null)
+        NodeRegistry nodes, ActiveClients clients, DirectEndpoint? direct = null, ReplayStore? replays = null)
     {
+        _replays = replays;
         _clients = clients;
         _direct = direct ?? DirectEndpoint.None;
         _catalog = catalog;
@@ -515,6 +568,8 @@ public sealed class MatchManager
         "port", "bindAddress", "gameOptions", "broadcast", "broadcastToken", "spectatorDelaySeconds", "rejoinWindowSeconds",
         "waitForPlayersSeconds", "logicFramesPerSecond", "statusFile", "fakeLatencyMinMs", "fakeLatencyMaxMs", "node", "scenario", "replay",
         "voteWaitSeconds", "pauseSeconds", "soloPauseSeconds", "pauseRequestSeconds", "lostAfterSeconds", "timeoutSeconds", "timeScale",
+        "loadGame", "saveDir", "saveAtFrame",
+        "playReplay",
     };
 
     /// <summary>The times faster than the real time that the games of a test stand run (GameServerOptions.TimeScale); 1
@@ -625,9 +680,12 @@ public sealed class MatchManager
     public async Task<IReadOnlyList<(Guid UserId, GameTicket Ticket)>> StartAsync(Room room, RegionOptions region)
     {
         var random = new Random(RandomNumberGenerator.GetInt32(int.MaxValue));
-        List<PlayerSetup> players = GameOptionsBuilder.Resolve(room, random);
+        // TheSuperHackers @feature tedovichka 21/12/2026 A room of a saved game plays on with the players and the game options of
+        // its match as they were: the save holds the world of that game.
+        SavedResume? resume = room.Resume;
+        List<PlayerSetup> players = resume is not null ? resume.Players.ToList() : GameOptionsBuilder.Resolve(room, random);
         int seed = RandomNumberGenerator.GetInt32(1, int.MaxValue);
-        string options = GameOptionsBuilder.Build(room.Map, room.Settings, seed, players);
+        string options = resume is not null ? resume.GameOptions : GameOptionsBuilder.Build(room.Map, room.Settings, seed, players);
         int observerSlot = GameOptionsBuilder.FreeSlot(players);
 
         Guid matchId = Guid.NewGuid();
@@ -648,8 +706,15 @@ public sealed class MatchManager
                 throw new LobbyException("in_match", "You are still in a match: go back to it or abandon it first.");
             if (playerTokens.Any(p => InMatch(p.UserId)))
                 throw new LobbyException("player_in_match", "A player of the room is still in another match.");
-            // A game node with the game if one has room, else a game server of this service that has it.
-            node = NodeChoices(region, room.Game.Id, playerTokens.Count).FirstOrDefault();
+            // A game node with the game if one has room, else a game server of this service that has it. A saved game plays on
+            // where its file is.
+            node = resume is null ? NodeChoices(region, room.Game.Id, playerTokens.Count).FirstOrDefault()
+                : resume.Node.Length == 0 ? null
+                : NodeChoices(region, room.Game.Id, playerTokens.Count).Contains(resume.Node) ? resume.Node
+                : throw new LobbyException("save_away", "The game server of the saved game is not here now.");
+            if (node is null && resume is not null && resume.Node.Length == 0
+                && !File.Exists(Path.Combine(_options.GameServer.MatchesDirectory, resume.RelativePath)))
+                throw new LobbyException("save_away", "The game server of the saved game is not here now.");
             if (node is null)
             {
                 bool here = _options.GameServer.Local && _launcher.Has(room.Game.ServerData);
@@ -683,9 +748,11 @@ public sealed class MatchManager
                 Players = playerTokens,
                 BroadcastToken = broadcastToken,
                 SpectatorDelaySeconds = room.Settings.SpectatorDelay ? _options.SpectatorDelaySeconds : 0,
-                Rated = room.Settings.Rated && room.Game.Ladder,
+                Rated = room.Settings.Rated && room.Game.Ladder && resume is null,
+                QuickEnd = room.Settings.QuickEnd,
                 LaunchedAt = Now,
                 Node = node,
+                ResumeFrom = resume?.RelativePath,
             };
             _active[matchId] = match;
         }
@@ -707,7 +774,7 @@ public sealed class MatchManager
                     State = MatchState.Starting, CreatedAt = Now, ServerHost = region.PublicHost, ServerPort = port,
                     GameOptions = options, Directory = match.Directory, ObserverSlot = observerSlot,
                     Build = match.Build, EnginePath = match.EnginePath, GameIndex = match.GameIndex, GameVersion = match.GameVersion,
-                    DataChecksum = match.DataChecksum,
+                    DataChecksum = match.DataChecksum, ResumedFrom = resume?.MatchId.ToString("N") ?? "",
                 };
                 foreach (PlayerSetup p in players.Where(p => !p.IsBot))
                 {
@@ -776,7 +843,7 @@ public sealed class MatchManager
             string config = BuildServerConfig(match);
             try
             {
-                await _nodes.StartAsync(node, new NodeGame(match.Id, config, custom, match.Game), CancellationToken.None);
+                await _nodes.StartAsync(node, new NodeGame(match.Id, config, custom, match.Game, match.ResumeFrom), CancellationToken.None);
                 await File.WriteAllTextAsync(Path.Combine(match.Directory, "server.cfg"), config + "node=" + node + "\n");
                 return;
             }
@@ -864,11 +931,17 @@ public sealed class MatchManager
         }
     }
 
-    /// <summary>How many more games the game servers take now, here and on the nodes.</summary>
+    /// <summary>How many more games the game servers take now, here and on the nodes, for the state of the lobby of a client.
+    /// One told other than all were told last gets the next look's, though it is theirs (PollAsync).</summary>
     public ServerCapacity Capacity()
     {
         lock (_lock)
-            return CapacityUnderLock();
+        {
+            ServerCapacity capacity = CapacityUnderLock();
+            if (capacity != _capacity)
+                _capacityToldOtherwise = true;
+            return capacity;
+        }
     }
 
     private ServerCapacity CapacityUnderLock()
@@ -893,7 +966,7 @@ public sealed class MatchManager
     {
         lock (_lock)
         {
-            List<ActiveMatch> playing = _active.Values.Where(IsPlayable).ToList();
+            List<ActiveMatch> playing = _active.Values.Where(m => IsPlayable(m) && !m.IsPlayback).ToList();
             Dictionary<string, int> games = GamesOfNodes();
             // A node of another build runs its games and takes no more: as many places as games.
             var servers = _nodes.All().Select(n => (n.Country, Games: games.GetValueOrDefault(n.Name),
@@ -1024,6 +1097,9 @@ public sealed class MatchManager
         text.AppendLine("gameOptions=" + match.GameOptions);
         foreach (var player in match.Players)
             text.AppendLine(CultureInfo.InvariantCulture, $"slot{player.Slot}={player.Token}");
+        // A saved game of a game server of this service goes on from its file; a node writes the line of its own copy.
+        if (match.ResumeFrom is string resumeFrom && match.Node is null)
+            text.AppendLine("loadGame=" + Path.GetFullPath(Path.Combine(_options.GameServer.MatchesDirectory, resumeFrom)));
         if (match.BroadcastToken is not null && (match.Node is not null || _relay.UploadUrl(match.Id) is not null))
         {
             if (match.Node is null)
@@ -1334,7 +1410,8 @@ public sealed class MatchManager
     {
         lock (_lock)
         {
-            ActiveMatch match = _active.GetValueOrDefault(matchId) ?? throw new LobbyException("unknown_match", "There is no such game.");
+            ActiveMatch match = _active.GetValueOrDefault(matchId) is { IsPlayback: false } found ? found
+                : throw new LobbyException("unknown_match", "There is no such game.");
             if (!IsPlayable(match))
                 throw new LobbyException("match_over", "This game is over.");
             // One who is out of the match, by surrender, defeat or leaving, may watch it to its end, as the original game
@@ -1407,7 +1484,7 @@ public sealed class MatchManager
     {
         lock (_lock)
         {
-            return _active.Values.Where(IsPlayable).OrderBy(m => m.LaunchedAt).Select(ToInfo).ToList();
+            return _active.Values.Where(m => IsPlayable(m) && !m.IsPlayback).OrderBy(m => m.LaunchedAt).Select(ToInfo).ToList();
         }
     }
 
@@ -1416,7 +1493,7 @@ public sealed class MatchManager
     {
         lock (_lock)
         {
-            return _active.Values.Where(IsPlayable).GroupBy(m => m.Game)
+            return _active.Values.Where(m => IsPlayable(m) && !m.IsPlayback).GroupBy(m => m.Game)
                 .ToDictionary(g => g.Key, g => (g.Sum(m => m.Players.Count), g.Count()));
         }
     }
@@ -1424,7 +1501,38 @@ public sealed class MatchManager
     private MatchInfo ToInfo(ActiveMatch match) =>
         new(match.Id, match.Name, match.MapName, match.Region.Id, match.State, match.Players.Select(p => p.Login).ToList(),
             _relay.WatcherCount(match.Id) + (match.LastStatus?.Spectators ?? 0), match.StartedAt is DateTime started ? new DateTimeOffset(started, TimeSpan.Zero) : null, match.CanSpectate,
-            match.Game);
+            match.Game, match.LastSaveFrame);
+
+    /// <summary>The saves of the status into the database (SavedGames): true when a save that a player asked for came.</summary>
+    private async Task<bool> NoteSavesAsync(ActiveMatch match, List<GameSaveStatus> saves)
+    {
+        string noted = string.Join(';', saves.Select(s => s.File + "@" + s.SavedAt.ToString(CultureInfo.InvariantCulture)));
+        if (noted == match.SavesNoted)
+            return false;
+        long lastManual;
+        try
+        {
+            using IServiceScope scope = _scopes.CreateScope();
+            lastManual = await SavedGames.NoteAsync(scope.ServiceProvider.GetRequiredService<LobbyDb>(), match.Id, match.Node, saves);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or InvalidOperationException)
+        {
+            _log.LogWarning("The saves of game {Match} did not go into the database: {Error}", match.Id, exception.Message);
+            return false;
+        }
+        match.SavesNoted = noted;
+        if (lastManual == match.LastSaveFrame)
+            return false;
+        match.LastSaveFrame = lastManual;
+        return true;
+    }
+
+    /// <summary>The matches that run now: their saves are not offered to play on from.</summary>
+    public HashSet<Guid> RunningMatches()
+    {
+        lock (_lock)
+            return _active.Keys.ToHashSet();
+    }
 
     /// <summary>Reads every game's status file. Called once per second.</summary>
     public async Task PollAsync()
@@ -1459,8 +1567,21 @@ public sealed class MatchManager
             }
 
             match.LastStatus = status;
+            if (status.Saves is { Count: > 0 } saves && await NoteSavesAsync(match, saves))
+            {
+                await _hub.Clients.All.MatchChanged(ToInfo(match));
+                listChanged = true;
+            }
             Sample(match, status);
             SampleServer(match, status);
+            // The playback of a replay has its own course (Playbacks.cs).
+            if (match.IsPlayback)
+            {
+                DateTime statusAt = remote?.StatusWrittenAt ?? File.GetLastWriteTimeUtc(match.StatusPath);
+                bool quiet = !(nodeAway && !nodeGone) && Now - statusAt > TimeSpan.FromSeconds(_options.GameServer.StatusTimeoutSeconds);
+                await TendPlaybackAsync(match, status, exited, quiet);
+                continue;
+            }
             MatchState state = status.State switch
             {
                 "waiting" => MatchState.Starting,
@@ -1468,17 +1589,30 @@ public sealed class MatchManager
                 "paused" => MatchState.Paused,
                 _ => match.State,
             };
+            // People who all surrendered or lost against bots end the game: the bots would only play on, and the
+            // server would end it once the people left and a grace after.
+            bool peopleOut = match.HasBots && match.Players.Count > 0 && match.Players.All(p => IsOut(status, p.Slot));
+            // TheSuperHackers @feature tedovichka 21/12/2026 The end of the game shows on before the results, as the original
+            // game shows it, to the people who still watch it; one who left it, as by surrender, ends it for himself.
+            if ((status.GameOver || peopleOut) && status.State is not ("finished" or "abandoned"))
+            {
+                match.EndSeenAt ??= Now;
+                // The result is that of the end. One who leaves the game while its end shows, as his engine does once it has
+                // shown, is defeated by the server for leaving: that is no surrender of a match already decided.
+                match.EndStatus ??= status;
+                if (EndShowsOn(match, status, match.EndSeenAt.Value, match.Players))
+                    continue;
+            }
             if (status.GameOver || status.State is "finished" or "abandoned")
             {
-                await FinishAsync(match, status);
+                await FinishAsync(match, match.EndStatus ?? status);
                 listChanged = true;
                 continue;
             }
-            // People who all surrendered or lost against bots end the game: the bots would only play on, and the
-            // server would end it once the people left and a grace after. They get their result now.
-            if (match.HasBots && match.Players.Count > 0 && match.Players.All(p => IsOut(status, p.Slot)))
+            // They get their result now.
+            if (peopleOut)
             {
-                await FinishAsync(match, status);
+                await FinishAsync(match, match.EndStatus ?? status);
                 Stop(match.Process);
                 listChanged = true;
                 continue;
@@ -1516,13 +1650,19 @@ public sealed class MatchManager
         }
         if (listChanged)
             await _hub.Clients.All.MatchesChanged(List());
-        // Nodes that come and go, and games that start and end, change the room for new games.
-        ServerCapacity capacity = Capacity();
-        if (capacity != _capacity)
+        // Nodes that come and go, and games that start and end, change the room for new games. A client that read the lobby
+        // between two looks, as a node went and another came, was told what the others were not: all are told again.
+        ServerCapacity capacity;
+        bool tell;
+        lock (_lock)
         {
+            capacity = CapacityUnderLock();
+            tell = capacity != _capacity || _capacityToldOtherwise;
             _capacity = capacity;
-            await _hub.Clients.All.ServersChanged(capacity);
+            _capacityToldOtherwise = false;
         }
+        if (tell)
+            await _hub.Clients.All.ServersChanged(capacity);
     }
 
     private async Task MarkAsync(Guid matchId, MatchState state, DateTime? startedAt = null)
@@ -1534,13 +1674,21 @@ public sealed class MatchManager
             return;
         record.State = state;
         record.StartedAt ??= startedAt;
-        if (state is MatchState.Finished or MatchState.Abandoned)
+        if (state is MatchState.Finished or MatchState.Abandoned or MatchState.Saved)
             record.EndedAt = Now;
         await db.SaveChangesAsync();
     }
 
     private static bool IsOut(GameStatus status, int slot) =>
         status.Slots.Any(s => s.Slot == slot && s.Defeated) || status.Players.Any(p => p.Slot == slot && p.Defeated);
+
+    /// <summary>
+    /// The end of the game, seen first at since, still shows to one of these people: one who is in the game and connected
+    /// to it, and did not give the match up in the lobby, for EndShowSeconds, unless the room ends quickly.
+    /// </summary>
+    private bool EndShowsOn(ActiveMatch match, GameStatus status, DateTime since, IEnumerable<(Guid UserId, string Login, int Slot, string Token)> people) =>
+        !match.QuickEnd && status.State == "running" && Now - since < TimeSpan.FromSeconds(_options.GameServer.EndShowSeconds)
+        && people.Any(p => !match.Abandoned.Contains(p.UserId) && status.Slots.Any(s => s.Slot == p.Slot && s.Connected && s.InGame));
 
     /// <summary>The player is out of the match and the others play on: he got his own ending, the last status has him
     /// defeated or no longer in the game, or he gave the match up in the lobby. Under the lock.</summary>
@@ -1558,7 +1706,11 @@ public sealed class MatchManager
         var slots = GameOptionsBuilder.ReadSlots(match.GameOptions).ToDictionary(s => s.Slot);
         foreach (var player in match.Players)
         {
-            if (!IsOut(status, player.Slot) || !match.Out.Add(player.UserId))
+            if (!IsOut(status, player.Slot) || match.Out.Contains(player.UserId))
+                continue;
+            if (!match.OutSeenAt.TryGetValue(player.UserId, out DateTime since))
+                match.OutSeenAt[player.UserId] = since = Now;
+            if (EndShowsOn(match, status, since, [player]) || !match.Out.Add(player.UserId))
                 continue;
             slots.TryGetValue(player.Slot, out var entry);
             PlayerStats? stats = status.Players.FirstOrDefault(p => p.Slot == player.Slot)?.ToStats();
@@ -1574,6 +1726,11 @@ public sealed class MatchManager
 
     private async Task FinishAsync(ActiveMatch match, GameStatus? status, bool serverFailed = false)
     {
+        if (match.IsPlayback)
+        {
+            await FinishPlaybackAsync(match, status, serverFailed);
+            return;
+        }
         lock (_lock)
             _active.Remove(match.Id);
 
@@ -1597,8 +1754,11 @@ public sealed class MatchManager
         bool rated = !match.HasBots && match.Rated;
         // People who surrender or lose to bots end the game for themselves: the bots would only play on.
         bool peopleBeaten = !rated && status is not null && match.Players.All(p => status.Slots.Any(s => s.Slot == p.Slot && s.Defeated));
-        bool decided = !serverFailed && (gameOver || peopleBeaten) && (!rated || (winners.Count > 0 && winners.Count < match.Players.Count));
-        MatchState final = decided ? MatchState.Finished : MatchState.Abandoned;
+        // TheSuperHackers @feature tedovichka 21/12/2026 Every player agreed to save and exit: nobody won or lost, the rating
+        // stays, and the match plays on from its save.
+        bool saved = !serverFailed && !string.IsNullOrEmpty(status?.SavedExit);
+        bool decided = !saved && !serverFailed && (gameOver || peopleBeaten) && (!rated || (winners.Count > 0 && winners.Count < match.Players.Count));
+        MatchState final = saved ? MatchState.Saved : decided ? MatchState.Finished : MatchState.Abandoned;
         if (peopleBeaten && !gameOver)
             winners = status!.Players.Where(p => !p.Defeated).Select(p => p.Slot).ToHashSet();
         var slots = GameOptionsBuilder.ReadSlots(match.GameOptions).ToDictionary(s => s.Slot);
@@ -1625,7 +1785,9 @@ public sealed class MatchManager
                 {
                     UserAccount user = users[player.UserId];
                     player.RatingBefore = user.Rating;
-                    if (decided)
+                    if (saved)
+                        player.Result = "saved";
+                    else if (decided)
                     {
                         bool won = winners.Contains(player.Slot);
                         player.Result = won ? "won" : "lost";
@@ -1646,6 +1808,9 @@ public sealed class MatchManager
                 record.EndedAt = Now;
                 await db.SaveChangesAsync();
             }
+            // The saves of a match that ended with a result go, with those of the matches it went on from; a game server that
+            // went down keeps them, its autosave the way back, and Save and exit keeps the save of its end.
+            await SavedGames.MatchEndedAsync(db, match.Id, serverFailed, saved);
         }
 
         foreach (var bot in slots.Values.Where(s => s.Bot is not null))

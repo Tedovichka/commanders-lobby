@@ -123,6 +123,42 @@ public sealed class LobbyOptions
     public string Country { get; set; } = "";
 
     public ReportOptions Reports { get; set; } = new();
+
+    public ReplayOptions Replays { get; set; } = new();
+}
+
+/// <summary>The replays of the games, which the nodes send when a game ends (ReplayStore).</summary>
+public sealed class ReplayOptions
+{
+    /// <summary>Where the .rep files stay, one a game, named by the id of its match.</summary>
+    public string Directory { get; set; } = "replays";
+
+    /// <summary>The bytes of one replay at most; a node that sends more is refused.</summary>
+    public long MaxBytes { get; set; } = 64L << 20;
+
+    /// <summary>The replays that game servers play for spectators at once (WATCH); each takes a game server as a match does.
+    /// 0: none.</summary>
+    public int MaxPlaybacks { get; set; } = 4;
+
+    /// <summary>How long the game server of a playback waits at its start for its spectator, in seconds.</summary>
+    public int WaitSeconds { get; set; } = 300;
+
+    /// <summary>A playback whose spectator went away ends after so many seconds without him.</summary>
+    public int IdleSeconds { get; set; } = 60;
+
+    /// <summary>WATCH for the replays of the games of the last so many days: the nodes keep the releases of their builds
+    /// (GET /node/replay-builds), older replays are not listed (ListAll). 0, the default: every kept replay, and every build that one
+    /// needs, as long as a node has its files.</summary>
+    public int WatchDays { get; set; }
+
+    /// <summary>A regular expression of logins, matched against the whole login with case ignored: a replay whose people all
+    /// match it is not kept, neither from a node (POST /node/replay) nor from --upload-replays, and one kept before is not
+    /// listed. Empty, the default: every replay is kept.</summary>
+    public string HiddenLogins { get; set; } = "";
+
+    /// <summary>The list of the replays (GET /api/replays) has also those that cannot be watched now, which download only:
+    /// no notes, or no game server of their build. False, the default: only those that WATCH plays.</summary>
+    public bool ListAll { get; set; }
 }
 
 /// <summary>The reports of problems that players send from the client, see ReportEndpoints.</summary>
@@ -172,6 +208,14 @@ public sealed class RegionOptions
 
 public sealed class GameServerOptions
 {
+    /// <summary>The same options with the game servers of another command, as the run-game-server.sh of an older release.</summary>
+    public GameServerOptions WithCommand(string command)
+    {
+        var copy = (GameServerOptions)MemberwiseClone();
+        copy.Command = command;
+        return copy;
+    }
+
     /// <summary>This service runs game servers itself, on the UDP ports of its regions. False: only its game nodes do.</summary>
     public bool Local { get; set; } = true;
 
@@ -220,6 +264,12 @@ public sealed class GameServerOptions
     /// player who lost the connection; its players' tunnels reconnect once it is back. A node that said it restarts, as on a
     /// deploy (NodeHub.Restarting), gets the same.</summary>
     public int NodeGraceSeconds { get; set; } = 180;
+
+    /// <summary>The end of a game shows on this long before its results, to the people who still watch it: the music of the
+    /// end, the voice, then the window of victory or defeat after 6 seconds, as the original game shows it, and the engine
+    /// leaves the game after 10. A room with RoomSettings.QuickEnd shows the results at once. One who left the game, as
+    /// one who surrendered, gets them at once too.</summary>
+    public int EndShowSeconds { get; set; } = 10;
 
     /// <summary>For tests: each client gets a random round trip time in this range on the game server. 0 turns it off.</summary>
     public int FakeLatencyMinMs { get; set; }

@@ -69,6 +69,15 @@ public sealed class NodeOptions
     /// makes for the color of a node that the next color replaced (run-node.sh: data/node-games-&lt;color&gt;/drain). Empty: none.
     /// </summary>
     public string DrainFile { get; set; } = "";
+
+    /// <summary>The game servers of the node play the replays of the lobby for spectators (playReplay= of the engine). False for
+    /// a node whose game servers are of before that.</summary>
+    public bool PlaysReplays { get; set; } = true;
+
+    /// <summary>The folder of the releases of this node, releases/&lt;kit&gt; each (node-release.sh), as run-node.sh names it for a
+    /// node that runs from one: a replay of the build of an older release plays on the game server of that release. Empty:
+    /// replays of its own build only.</summary>
+    public string ReleasesDirectory { get; set; } = "";
 }
 
 /// <summary>The server kit as a game node: Lobby.Server --node.</summary>
@@ -171,6 +180,37 @@ public sealed class NodeConnector : INodeConnector
 /// </summary>
 public static class NodeGameConfig
 {
+    /// <summary>The settings of the logic that the notes of a replay may give its playback (the engine's replayLogicSettings).</summary>
+    private static readonly HashSet<string> ReplaySettingKeys = new(StringComparer.Ordinal)
+    {
+        "logicFramesPerSecond", "pathSearch", "groupSpots", "pathFollow", "blockedCount", "projectilePairs", "prioritySearch", "stealthWake",
+        "census", "scriptIndex", "deterministic",
+    };
+
+    /// <summary>
+    /// The lines of the config of the playback of a replay at path: the replay, then the settings of the logic that its notes
+    /// give, which come after the node's own so that the game runs as the match did. Throws InvalidOperationException for
+    /// notes with a setting that the node does not take.
+    /// </summary>
+    public static string ReplayLines(string path, string notes)
+    {
+        var lines = new StringBuilder("playReplay=").Append(path).Append('\n');
+        foreach (string text in notes.Split('\n'))
+        {
+            string line = text.TrimEnd('\r');
+            if (!line.StartsWith("setting ", StringComparison.Ordinal))
+                continue;
+            string setting = line["setting ".Length..];
+            int equals = setting.IndexOf('=');
+            string key = equals > 0 ? setting[..equals] : "";
+            string value = equals > 0 ? setting[(equals + 1)..] : "";
+            if (!ReplaySettingKeys.Contains(key) || value.Length is 0 or > 32 || !value.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
+                throw new InvalidOperationException($"The notes of the replay have a setting that the node does not take: {setting}");
+            lines.Append(key).Append('=').Append(value).Append('\n');
+        }
+        return lines.ToString();
+    }
+
     private static readonly HashSet<string> LobbyKeys = new(StringComparer.Ordinal)
     {
         "gameOptions", "broadcastToken", "spectatorDelaySeconds", "rejoinWindowSeconds", "waitForPlayersSeconds", "fakeLatencyMinMs", "fakeLatencyMaxMs",
@@ -236,9 +276,16 @@ public sealed class NodeAgent : BackgroundService
         public required int Port { get; init; }
         public required string Directory { get; init; }
         /// <summary>Null for a game server that ran before this node started: only its status file tells of it.</summary>
-        public IGameServerProcess? Process { get; init; }
+        public IGameServerProcess? Process { get; set; }
         /// <summary>The time of the status file that the lobby has; a newer one goes out with the next report.</summary>
         public DateTime Reported { get; set; } = DateTime.MinValue;
+        /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The game of its server, to start it again from its autosave
+        /// when it crashed; null for one that ran before this node started.</summary>
+        public GameServerData? Data { get; init; }
+        /// <summary>How often its server started again from its autosave.</summary>
+        public int Restarts { get; set; }
+        /// <summary>It plays a replay of the lobby: it has no replay of its own to send.</summary>
+        public bool Playback { get; init; }
 
         public string StatusPath => Path.Combine(Directory, "server.status.json");
     }
@@ -257,11 +304,47 @@ public sealed class NodeAgent : BackgroundService
     private readonly IHostApplicationLifetime? _lifetime;
     /// <summary>The node's own settings of its game servers (GameServerOptions.Settings), lines of server.cfg.</summary>
     private readonly string _settingLines;
+    private readonly Func<string, IGameServerLauncher> _releaseLaunchers;
+
+    /// <summary>
+    /// The game servers of the releases in NodeOptions.ReleasesDirectory by their builds: the run-game-server.sh of each
+    /// release whose VERSION.txt names the commit of its game server ("Game server: commit &lt;hex&gt;", as kit_build of
+    /// run-node.sh reads it). Read anew each time: a deploy adds releases, node-release.sh gc removes them.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ReleaseCommands()
+    {
+        var commands = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (_options.ReleasesDirectory.Length == 0 || !Directory.Exists(_options.ReleasesDirectory))
+            return commands;
+        foreach (string release in Directory.EnumerateDirectories(_options.ReleasesDirectory).Order(StringComparer.Ordinal))
+        {
+            string command = Path.Combine(release, "game", "run-game-server.sh");
+            if (Path.GetFileName(release).StartsWith('.') || !File.Exists(command))
+                continue;
+            try
+            {
+                string? line = File.ReadLines(Path.Combine(release, "VERSION.txt")).FirstOrDefault(l => l.StartsWith("Game server: commit ", StringComparison.Ordinal));
+                string build = new(line?["Game server: commit ".Length..].TakeWhile(char.IsAsciiHexDigit).ToArray());
+                if (build.Length >= 7)
+                    commands.TryAdd(build.ToLowerInvariant(), command);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        return commands;
+    }
+
+    /// <summary>The builds of the older releases that play replays, as the hello tells the lobby.</summary>
+    private IReadOnlyList<string> ReplayBuilds() =>
+        ReleaseCommands().Keys.Where(b => !MatchManager.SameBuild(b, _build)).Order(StringComparer.Ordinal).ToList();
 
     /// <param name="games">The games of the kit; without them the node runs the default game alone, as before the games.</param>
     /// <param name="lifetime">The service of the node, which stops when the node drained (NodeOptions.DrainExitMinutes).</param>
+    /// <param name="releaseLaunchers">The game servers of an older release by its run-game-server.sh; by default each a process of its own.</param>
     public NodeAgent(IOptions<NodeOptions> options, IOptions<LobbyOptions> lobby, IGameServerLauncher launcher, INodeConnector connector,
-        ILogger<NodeAgent> log, GameCatalog? games = null, IHostApplicationLifetime? lifetime = null)
+        ILogger<NodeAgent> log, GameCatalog? games = null, IHostApplicationLifetime? lifetime = null,
+        Func<string, IGameServerLauncher>? releaseLaunchers = null)
     {
         _catalog = games;
         _lifetime = lifetime;
@@ -272,6 +355,8 @@ public sealed class NodeAgent : BackgroundService
         _launcher = launcher;
         _connector = connector;
         _log = log;
+        GameServerOptions servers = _servers;
+        _releaseLaunchers = releaseLaunchers ?? (command => new ProcessGameServerLauncher(servers.WithCommand(command), log));
         _lobby = new Uri(_options.LobbyUrl.TrimEnd('/') + "/");
         _key = NodeKeys.Read(_options.Key, _options.KeyFile);
         Name = _options.Name.Trim().Length > 0 ? _options.Name.Trim() : Environment.MachineName;
@@ -310,6 +395,7 @@ public sealed class NodeAgent : BackgroundService
             _log.LogError("The node has no key: Node:KeyFile names a file with one of the node keys of the lobby, or Node:Key gives it");
             return;
         }
+        _stop = stop;
         Adopt();
         _log.LogInformation("Node {Node} for the lobby {Lobby}: {Games} games at once on UDP ports {First} to {Last}", Name, _lobby, MaxGames,
             _options.FirstPort, _options.LastPort);
@@ -321,6 +407,8 @@ public sealed class NodeAgent : BackgroundService
                 connection.On<NodeGame, string?>(NodeMethods.StartGame, StartGameAsync);
                 connection.On<Guid>(NodeMethods.StopGame, Forget);
                 connection.On<Guid, int>(NodeMethods.LeaveGame, Leave);
+                connection.On<Guid>(NodeMethods.WatchedGame, Watched);
+                connection.On<Guid, string>(NodeMethods.PlaybackControl, ControlPlayback);
                 // A tunnel lasts the whole game. The connection takes the next message of the lobby only once a handler is done,
                 // so the handler starts the tunnel and is done: as "=> _ = TunnelAsync(...)" it returned the task of the tunnel,
                 // which the connection awaited, and the second player of a game waited for the first to leave.
@@ -434,7 +522,7 @@ public sealed class NodeAgent : BackgroundService
         }
         NodeWelcome welcome = await connection.InvokeAsync<NodeWelcome>(NodeMethods.Hello,
             new NodeHello(Name, _options.Region, MaxGames, _build, games, _options.Country, NodeProtocol.Version, Carries, _drainRequested,
-                _options.Priority, Math.Max(0, _options.MaxPlayers)), stop);
+                _options.Priority, Math.Max(0, _options.MaxPlayers), _options.PlaysReplays, _options.PlaysReplays ? ReplayBuilds() : null), stop);
         if (welcome.Refused is not null)
             return welcome;
         foreach (Guid matchId in welcome.Forget)
@@ -491,7 +579,8 @@ public sealed class NodeAgent : BackgroundService
     /// <summary>Whether the node has drained: its lobby gives it no new game, it has none left, and so for DrainExitMinutes.</summary>
     private bool Drained()
     {
-        if (_options.DrainExitMinutes <= 0 || !_draining || Games > 0)
+        // A replay on its way to the lobby holds the node too.
+        if (_options.DrainExitMinutes <= 0 || !_draining || Games > 0 || Volatile.Read(ref _replaysSending) > 0)
         {
             _idleSince = null;
             return false;
@@ -517,6 +606,9 @@ public sealed class NodeAgent : BackgroundService
         DateTime now = DateTime.UtcNow;
         foreach (Game game in games)
         {
+            // A game server that crashed starts again from its autosave, on its port: the players' clients join it again.
+            if (game.Process?.HasExited == true)
+                RestartFromAutosave(game);
             // Asked before the status is read, so that the last status of a server that ended goes out.
             bool exited = game.Process?.HasExited == true;
             DateTime written = File.Exists(game.StatusPath) ? File.GetLastWriteTimeUtc(game.StatusPath) : DateTime.MinValue;
@@ -555,6 +647,42 @@ public sealed class NodeAgent : BackgroundService
     /// <summary>The file in the folder of the games that the next game starts from, see the game server's scenario=.</summary>
     public const string NextGameScenario = "next-game-scenario.txt";
 
+    /// <summary>The starts again from its autosave of one game, at most: a game that crashes on its load too ends.</summary>
+    public const int MaxRestarts = 3;
+
+    /// <summary>
+    /// TheSuperHackers @feature tedovichka 21/12/2026 A game server that ended without its game ending, a crash, starts again from
+    /// the autosave of its game (saves/autosave.sav, which it writes every 30 seconds of the game), on the same port with the
+    /// same config: the clients of the players, which its new session does not know, join it again with their tickets. The
+    /// lobby hears of the crash only when there is no autosave, or after MaxRestarts.
+    /// </summary>
+    private void RestartFromAutosave(Game game)
+    {
+        // A replay that plays has no autosave, and the game server of an older release is not the one this node starts.
+        if (game.Data is null || game.Playback || game.Restarts >= MaxRestarts)
+            return;
+        string autosave = Path.Combine(game.Directory, "saves", "autosave.sav");
+        string configPath = Path.Combine(game.Directory, "server.cfg");
+        GameStatus? last = GameStatus.TryRead(game.StatusPath);
+        if (!File.Exists(autosave) || !File.Exists(configPath) || last is null || last.GameOver || last.State is "finished" or "abandoned" or "waiting")
+            return;
+        try
+        {
+            var lines = File.ReadAllLines(configPath).Where(l => !l.StartsWith("loadGame=", StringComparison.Ordinal)).ToList();
+            lines.Add("loadGame=" + autosave);
+            File.WriteAllLines(configPath, lines);
+            game.Process = _launcher.Launch(configPath, game.Directory, game.Data);
+            game.Restarts++;
+            _log.LogWarning("The server of game {Match} ended without an ending at logic frame {Frame}: it starts again from its autosave ({Restart} of {Most})",
+                game.Id, last.LogicFrame, game.Restarts, MaxRestarts);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.ComponentModel.Win32Exception)
+        {
+            _log.LogError(exception, "The server of game {Match} did not start again from its autosave", game.Id);
+        }
+    }
+
     /// <summary>Starts a game the lobby sent. Comes back with null, or with what went wrong.</summary>
     public async Task<string?> StartGameAsync(NodeGame game)
     {
@@ -567,6 +695,24 @@ public sealed class NodeAgent : BackgroundService
         }
         if (ServerDataOf(game.Game) is not GameServerData data)
             return $"The node does not have the game {game.Game}.";
+        string? loadFrom = null;
+        if (game.LoadGame is string load)
+        {
+            loadFrom = SavedGames.IsRelativePath(load) ? Path.GetFullPath(Path.Combine(_servers.MatchesDirectory, load)) : null;
+            if (loadFrom is null || !File.Exists(loadFrom))
+                return "The node does not have the saved game.";
+        }
+        // The playback of a replay of an older build: the game server of its release, with the files of the game it has.
+        IGameServerLauncher launcher = _launcher;
+        if (game.Replay is not null && game.Build is { Length: > 0 } build && !MatchManager.SameBuild(build, _build))
+        {
+            string? command = ReleaseCommands().FirstOrDefault(r => MatchManager.SameBuild(r.Key, build)).Value;
+            if (command is null)
+                return $"The node has no release of the build {build}.";
+            launcher = _releaseLaunchers(command);
+            if (!launcher.Has(data))
+                return $"The release of the build {build} does not have the game {game.Game}.";
+        }
         try
         {
             var dropped = new List<string>();
@@ -578,6 +724,8 @@ public sealed class NodeAgent : BackgroundService
                 await InstallMapAsync(map);
             string directory = Path.GetFullPath(Path.Combine(_servers.MatchesDirectory, game.MatchId.ToString("N")));
             Directory.CreateDirectory(directory);
+            // The playback of a replay: the replay and its notes from the lobby into the folder of the game.
+            string replayLines = game.Replay is Guid replay ? await FetchReplayAsync(replay, directory) : "";
             int port;
             lock (_lock)
             {
@@ -612,10 +760,20 @@ public sealed class NodeAgent : BackgroundService
                 }
                 if (lobbyLines.Split('\n').Any(line => line.StartsWith("broadcastToken=", StringComparison.Ordinal)))
                     config.Append(FormattableString.Invariant($"broadcast=http://127.0.0.1:{_options.RelayPort}/relay/{game.MatchId:N}\n"));
+                config.Append(replayLines);
+                // TheSuperHackers @feature tedovichka 21/12/2026 A saved game goes on from a copy of its save in the folder of the game.
+                if (loadFrom is not null)
+                {
+                    string copy = Path.Combine(directory, "resume.sav");
+                    File.Copy(loadFrom, copy, overwrite: true);
+                    config.Append("loadGame=").Append(copy).Append('\n');
+                    _log.LogInformation("Game {Match} goes on from the saved game {Save}", game.MatchId, game.LoadGame);
+                }
                 string configPath = Path.Combine(directory, "server.cfg");
                 File.WriteAllText(configPath, config.ToString());
-                IGameServerProcess process = _launcher.Launch(configPath, directory, data);
-                _games[game.MatchId] = new Game { Id = game.MatchId, Port = port, Directory = directory, Process = process };
+                IGameServerProcess process = launcher.Launch(configPath, directory, data);
+                _games[game.MatchId] = new Game { Id = game.MatchId, Port = port, Directory = directory, Process = process, Data = data,
+                    Playback = game.Replay is not null };
             }
             _log.LogInformation("Game {Match} of {Game} on UDP port {Port}", game.MatchId, game.Game, port);
             return null;
@@ -646,6 +804,57 @@ public sealed class NodeAgent : BackgroundService
             }
         }
         return 0;
+    }
+
+    /// <summary>The file of a replay in the folder of the game that plays it; its notes go beside it.</summary>
+    public const string PlayedReplayFile = "replay.rep";
+
+    /// <summary>The replay of the lobby and its notes into the folder of the game that plays it, and the lines of its config.</summary>
+    private async Task<string> FetchReplayAsync(Guid replay, string directory)
+    {
+        async Task<byte[]> FetchAsync(string route)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_lobby, route.TrimStart('/')));
+            request.Headers.Add(NodeRoutes.KeyHeader, _key);
+            using HttpResponseMessage response = await _connector.Http.SendAsync(request, _stop);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"The lobby did not give {route}: HTTP {(int)response.StatusCode}.");
+            return await response.Content.ReadAsByteArrayAsync(_stop);
+        }
+        byte[] bytes = await FetchAsync(NodeRoutes.ReplayUrl(replay));
+        byte[] notes = await FetchAsync(NodeRoutes.ReplayNotesUrl(replay));
+        string path = Path.Combine(directory, PlayedReplayFile);
+        await File.WriteAllBytesAsync(path, bytes);
+        await File.WriteAllBytesAsync(path + ".notes", notes);
+        return NodeGameConfig.ReplayLines(path, Encoding.UTF8.GetString(notes));
+    }
+
+    /// <summary>A spectator watches the playback of a replay: its game server reads server.cfg.watched and plays it.</summary>
+    public void Watched(Guid matchId)
+    {
+        Game? game;
+        lock (_lock)
+            game = _games.GetValueOrDefault(matchId);
+        if (game is not null)
+            MatchManager.WriteWatched(game.Directory);
+    }
+
+    /// <summary>The orders of the spectator of a playback: its game server reads them from server.cfg.control.</summary>
+    public void ControlPlayback(Guid matchId, string text)
+    {
+        Game? game;
+        lock (_lock)
+            game = _games.GetValueOrDefault(matchId);
+        if (game is null || !game.Playback || text.Length > 256)
+            return;
+        try
+        {
+            MatchManager.WriteControl(game.Directory, text);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning("The orders of the playback {Match} were not written: {Error}", matchId, exception.Message);
+        }
     }
 
     /// <summary>Puts the files of a custom map into the Maps folder of the game, from the lobby, unless they are there.</summary>
@@ -701,6 +910,63 @@ public sealed class NodeAgent : BackgroundService
         {
         }
         _log.LogInformation("Game {Match} let go", matchId);
+        if (!game.Playback)
+            _ = SendReplayAsync(game);
+    }
+
+    /// <summary>The stop of the node, which ends the waits between the tries of a replay.</summary>
+    private CancellationToken _stop;
+
+    /// <summary>The replays on their way to the lobby.</summary>
+    private int _replaysSending;
+
+    /// <summary>
+    /// The replay of a game that was let go goes to the lobby, with the files beside it, once its game server is gone and
+    /// has written the last of it. A folder without a replay, or with an empty one, sends none. A lobby that does not take
+    /// it, one of before the replays, is not asked again; one that does not answer is, a few times over the next half hour.
+    /// </summary>
+    private async Task SendReplayAsync(Game game)
+    {
+        Interlocked.Increment(ref _replaysSending);
+        try
+        {
+            for (int i = 0; i < 50 && game.Process is { HasExited: false }; ++i)
+                await Task.Delay(200, _stop);
+            if (ReplayFolder.TryRead(game.Directory) is not ReplayFiles files)
+                return;
+            // The build of this node ran it, where its log does not say.
+            if (files.Extras.Build is null && _build.Length > 0)
+                files = files with { Extras = files.Extras with { Build = _build } };
+            foreach (TimeSpan wait in ReplayUploader.Tries)
+            {
+                if (wait > TimeSpan.Zero)
+                    await Task.Delay(wait, _stop);
+                ReplayUploader.Outcome outcome = await ReplayUploader.UploadAsync(_connector.Http, _lobby, _key, game.Id, files, _stop);
+                if (outcome is ReplayUploader.Outcome.Stored or ReplayUploader.Outcome.Kept)
+                {
+                    _log.LogInformation("The replay of game {Match} went to the lobby, {Size} bytes", game.Id, files.Size);
+                    return;
+                }
+                if (outcome == ReplayUploader.Outcome.Refused)
+                {
+                    _log.LogWarning("The lobby did not take the replay of game {Match}", game.Id);
+                    return;
+                }
+            }
+            _log.LogWarning("The replay of game {Match} did not reach the lobby", game.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            // The node stops; Lobby.Server --upload-replays sends the replay later.
+        }
+        catch (Exception exception)
+        {
+            _log.LogWarning("The replay of game {Match} did not go to the lobby: {Error}", game.Id, exception.Message);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _replaysSending);
+        }
     }
 
     private Dictionary<string, string> KeyHeaders() => new() { [NodeRoutes.KeyHeader] = _key };

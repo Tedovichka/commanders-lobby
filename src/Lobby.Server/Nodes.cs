@@ -25,6 +25,13 @@ public static class NodeRoutes
     public const string Tunnel = "/node/tunnel/{tunnelId:guid}";
     /// <summary>The WebSocket of a node with the broadcast of a game server, for the relay of the spectators.</summary>
     public const string Broadcast = "/node/broadcast/{matchId:guid}";
+    /// <summary>The replay of a game that the node let go, with the files beside it (ReplayUploader); a GET is a replay that
+    /// the lobby keeps, for a node that plays it.</summary>
+    public const string Replay = "/node/replay/{matchId:guid}";
+    /// <summary>The notes of a replay that the lobby keeps (ReplayNotes of the engine), for a node that plays it.</summary>
+    public const string ReplayNotes = "/node/replay/{matchId:guid}/notes";
+    /// <summary>The builds that the replays of WATCH need, a line each: a node keeps their releases (node-release.sh gc).</summary>
+    public const string ReplayBuilds = "/node/replay-builds";
     /// <summary>Every request of a node carries one of the node keys of the lobby in this header.</summary>
     public const string KeyHeader = "X-Node-Key";
     /// <summary>The country of the address of a request, which Cloudflare adds on its way.</summary>
@@ -33,6 +40,10 @@ public static class NodeRoutes
     public static string TunnelUrl(Guid tunnelId) => $"/node/tunnel/{tunnelId:N}";
 
     public static string BroadcastUrl(Guid matchId) => $"/node/broadcast/{matchId:N}";
+
+    public static string ReplayUrl(Guid matchId) => $"/node/replay/{matchId:N}";
+
+    public static string ReplayNotesUrl(Guid matchId) => $"/node/replay/{matchId:N}/notes";
 }
 
 /// <summary>
@@ -62,6 +73,11 @@ public static class NodeMethods
     public const string StopGame = "StopGame";
     public const string OpenTunnel = "OpenTunnel";
     public const string LeaveGame = "LeaveGame";
+    /// <summary>A spectator watches the playback of a replay: its game server, which stands at its start, plays it. Only a node
+    /// that said it plays replays (NodeHello.Replays) gets it.</summary>
+    public const string WatchedGame = "WatchedGame";
+    /// <summary>The orders of the spectator of a playback, the whole state of its control file (MatchManager.ControlFile).</summary>
+    public const string PlaybackControl = "PlaybackControl";
 }
 
 /// <summary>What a node says of itself when it connects, and again each time it connects again.</summary>
@@ -75,8 +91,11 @@ public static class NodeMethods
 /// <param name="Draining">The node takes no new game (NodeMethods.Drain), also after it connected again.</param>
 /// <param name="Priority">The nodes of a higher priority take the new games first, until they are full (NodeOptions.Priority).</param>
 /// <param name="MaxPlayers">The people in its games at once, or 0 for no bound (NodeOptions.MaxPlayers).</param>
+/// <param name="Replays">Its game servers play replays for spectators (NodeGame.Replay, NodeMethods.WatchedGame).</param>
+/// <param name="ReplayBuilds">The builds of the older releases beside its own whose game servers play replays (NodeGame.Build).</param>
 public sealed record NodeHello(string Name, string Region, int MaxGames, string Build, IReadOnlyList<Guid> Games, string Country = "",
-    int Protocol = NodeProtocol.Version, IReadOnlyList<string>? Carries = null, bool Draining = false, int Priority = 0, int MaxPlayers = 0);
+    int Protocol = NodeProtocol.Version, IReadOnlyList<string>? Carries = null, bool Draining = false, int Priority = 0, int MaxPlayers = 0,
+    bool Replays = false, IReadOnlyList<string>? ReplayBuilds = null);
 
 /// <param name="Refused">Why the lobby does not take the node, or null when it does.</param>
 /// <param name="Forget">Games of the node that the lobby does not follow: the node stops them and lets them go.</param>
@@ -92,7 +111,14 @@ public sealed record NodeWelcome(string? Refused, IReadOnlyList<Guid> Forget, st
 /// <param name="Config">The server.cfg of the game, without what the node gives it: port, statusFile and broadcast.</param>
 /// <param name="CustomMap">A map that the game does not ship: the node takes its files from the lobby first.</param>
 /// <param name="Game">The game of games.json that it plays: the node runs it with its own -mod folder of that game.</param>
-public sealed record NodeGame(Guid MatchId, string Config, MapInfo? CustomMap, string Game = GameIds.Default);
+/// <param name="LoadGame">TheSuperHackers @feature tedovichka 21/12/2026 The save the game goes on from, in the folder of the games
+/// of the node: &lt;match&gt;/saves/&lt;file&gt; (SavedResume.RelativePath); null for a game from its start.</param>
+/// <param name="Replay">The game plays this replay of the lobby for spectators: the node fetches it with its notes
+/// (NodeRoutes.Replay, ReplayNotes) and names it in the config with the settings of its notes. Null for a match of players.</param>
+/// <param name="Build">The build whose game server plays the replay: the node's own, or one of its older releases (NodeHello.ReplayBuilds).
+/// Null or empty: its own.</param>
+public sealed record NodeGame(Guid MatchId, string Config, MapInfo? CustomMap, string Game = GameIds.Default, string? LoadGame = null,
+    Guid? Replay = null, string? Build = null);
 
 /// <summary>A game of a node, as the node reports it once a second.</summary>
 /// <param name="Status">The status file of the game server, when it changed since the last report; else null.</param>
@@ -250,8 +276,12 @@ public sealed class NodeRegistry
     /// that drains (NodeMethods.Drain), only keeps the games it has (Add).</param>
     /// <param name="Priority">Nodes of a higher priority take new games first (NodeHello.Priority).</param>
     /// <param name="MaxPlayers">The people in its games at once, 0 for no bound (NodeHello.MaxPlayers).</param>
+    /// <param name="Draining">It said it drains, or was told to: it goes once its games ended.</param>
+    /// <param name="Replays">Its game servers play replays (NodeHello.Replays).</param>
+    /// <param name="ReplayBuilds">The builds of its older releases that play replays (NodeHello.ReplayBuilds).</param>
     public sealed record Node(string ConnectionId, string Name, string Region, int MaxGames, string Build, string Country, IReadOnlyList<string>? Games = null,
-        string KeyHash = "", bool Current = true, int Priority = 0, int MaxPlayers = 0)
+        string KeyHash = "", bool Current = true, int Priority = 0, int MaxPlayers = 0, bool Draining = false, bool Replays = false,
+        IReadOnlyList<string>? ReplayBuilds = null)
     {
         /// <summary>Whether its game servers have the game; a node that said nothing has the default one.</summary>
         public bool Carries(string game, string defaultGame) => Games is null ? game == defaultGame : Games.Contains(game);
@@ -308,7 +338,8 @@ public sealed class NodeRegistry
             }
             _nodes[connectionId] = new Node(connectionId, name, hello.Region.Trim(), Math.Max(0, hello.MaxGames), hello.Build, country,
                 hello.Carries?.Where(g => g.Length is > 0 and <= 40).Distinct().Take(64).ToList(), keyHash, current, hello.Priority,
-                Math.Max(0, hello.MaxPlayers));
+                Math.Max(0, hello.MaxPlayers), hello.Draining, hello.Replays,
+                hello.ReplayBuilds?.Where(b => b.Length is > 0 and <= 40 && b.All(char.IsAsciiLetterOrDigit)).Distinct().Take(64).ToList());
         }
         if (replaced)
             _log.LogInformation("Node {Node} connected again before its old connection ended: the new one takes its place", name);
@@ -332,7 +363,7 @@ public sealed class NodeRegistry
         {
             if (!_nodes.TryGetValue(connectionId, out node) || !node.Current)
                 return;
-            _nodes[connectionId] = node with { Current = false };
+            _nodes[connectionId] = node with { Current = false, Draining = true };
         }
         _log.LogInformation("Node {Node} drains: it keeps its games until they end and gets no new one", node.Name);
     }
@@ -392,6 +423,36 @@ public sealed class NodeRegistry
         catch (Exception exception) when (exception is IOException or InvalidOperationException)
         {
             // The node went away; the game waits for the player as for anyone who lost the connection.
+        }
+    }
+
+    /// <summary>The orders of the spectator of a playback on a node, for its game server. IOException when they did not go.</summary>
+    public async Task ControlPlaybackAsync(string nodeName, Guid matchId, string text)
+    {
+        if (ByName(nodeName) is not Node node)
+            throw new IOException("the node of the playback is gone");
+        try
+        {
+            await _hub.Clients.Client(node.ConnectionId).SendAsync(NodeMethods.PlaybackControl, matchId, text);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new IOException(exception.Message, exception);
+        }
+    }
+
+    /// <summary>A spectator watches the playback of a replay on a node: its game server plays it now.</summary>
+    public async Task WatchedAsync(string nodeName, Guid matchId)
+    {
+        if (ByName(nodeName) is not Node node)
+            return;
+        try
+        {
+            await _hub.Clients.Client(node.ConnectionId).SendAsync(NodeMethods.WatchedGame, matchId);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException)
+        {
+            // The node went away; the playback ends with it.
         }
     }
 

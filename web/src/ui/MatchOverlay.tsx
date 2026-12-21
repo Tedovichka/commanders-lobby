@@ -5,6 +5,7 @@ import { frontend, isPaused, type MatchChatLine, type WaitingPlayer } from '../f
 import { usePadNavigation } from '../gamepad';
 import { gameOf } from '../games';
 import { lobby } from '../lobby';
+import { useLobby } from '../hooks';
 import { SERVER_GRAPH_SECONDS, serverClass, serverGraphArea, serverGraphPath, serverTarget, serverTargetY } from '../serverGraph';
 import { armyName, botName, colorOf, f, t } from '../text';
 import { GameTag } from './GameTag';
@@ -37,11 +38,12 @@ export function MatchOverlay({ mapName, game, settings }: { mapName: string; gam
   const back = useCallback(() => frontend.escape(), []);
   usePadNavigation(!!view.page, box, back);
 
-  // Over the running match the lobby shows only what floats on the game: a pause that someone asked for, the chat line.
+  // Over the running match the lobby shows only what floats on the game: a pause or a save and exit that someone asked for,
+  // the chat line.
   if (!view.page)
-    return <PauseRequest floating />;
+    return <><PauseRequest floating /><SaveExitRequest floating /></>;
   if (view.page === 'chat' && view.chatOverGame)
-    return <><PauseRequest floating /><ChatOverGame /></>;
+    return <><PauseRequest floating /><SaveExitRequest floating /><ChatOverGame /></>;
   return (
     <div className="match-overlay" ref={box} tabIndex={-1}>
       {view.page === 'menu' && <MatchMenu mapName={mapName} game={game} />}
@@ -96,6 +98,46 @@ function PauseRequest({ floating = false }: { floating?: boolean }) {
   );
 }
 
+/** A save and exit that a player asked for: every player who plays agrees here, or nothing ends. As PauseRequest. */
+function SaveExitRequest({ floating = false }: { floating?: boolean }) {
+  const view = useFrontend();
+  const request = view.waiting?.saveExit ?? null;
+  if (!request)
+    return null;
+  const canAgree = !view.ticket?.spectator && !request.mine;
+  return (
+    <div className={'pause-strip' + (floating ? ' over-game' : '')}>
+      <span>{request.mine ? f('MatchMenu.SaveExitAsked', request.votes, request.needed, request.secondsLeft)
+        : f('MatchMenu.SaveExitAsks', request.name, request.votes, request.needed, request.secondsLeft)}</span>
+      {canAgree && <button className="btn secondary" style={{ width: 180, height: 44 }} onClick={() => { frontend.vote('saveExit'); frontend.close(); engine.focus(); }}>{t('MatchMenu.Agree')}</button>}
+    </div>
+  );
+}
+
+/** TheSuperHackers @feature tedovichka 21/12/2026 Asks the game server for a save: the button says when the lobby has the save
+ *  (MatchInfo.lastSaveFrame), and asks again after a while. */
+function SaveButton() {
+  const view = useFrontend();
+  const lobbyView = useLobby();
+  const matchId = view.ticket?.matchId?.toLowerCase();
+  const frame = lobbyView.matches.find((m) => m.id.toLowerCase() === matchId)?.lastSaveFrame ?? 0;
+  // The frame of the newest save when the player asked, null while nothing was asked.
+  const [askedAt, setAskedAt] = useState<number | null>(null);
+  const saved = askedAt !== null && frame !== askedAt;
+  useEffect(() => {
+    if (askedAt === null)
+      return;
+    const timer = window.setTimeout(() => setAskedAt(null), saved ? 4000 : 15000);
+    return () => window.clearTimeout(timer);
+  }, [askedAt, saved]);
+  return (
+    <button className="btn secondary" style={{ height: 54 }} disabled={askedAt !== null}
+      onClick={() => { setAskedAt(frame); frontend.vote('save'); }}>
+      {saved ? t('MatchMenu.Saved') : askedAt !== null ? t('MatchMenu.Saving') : t('MatchMenu.SaveGame')}
+    </button>
+  );
+}
+
 function MatchMenu({ mapName, game }: { mapName: string; game?: string }) {
   const view = useFrontend();
   const [confirming, setConfirming] = useState(false);
@@ -104,9 +146,12 @@ function MatchMenu({ mapName, game }: { mapName: string; game?: string }) {
   // The pause of a minute: asked for here, agreed to in the strip on top, which also floats over the running match.
   const request = isPaused(view.waiting) ? null : view.waiting?.request ?? null;
   const showPause = !spectator && request === null && !view.waiting?.paused;
+  // Save and exit: asked for here, agreed to in its strip on top.
+  const showSaveExit = !spectator && !view.waiting?.saveExit;
   return (
     <div className="overlay-page">
       <PauseRequest />
+      <SaveExitRequest />
       <div className="overlay-grid with-chat">
         <div className="stack" style={{ gap: 6 }}>
           <span className="label" style={{ fontSize: 16 }}>{t('MatchMenu.Title')}</span>
@@ -121,6 +166,8 @@ function MatchMenu({ mapName, game }: { mapName: string; game?: string }) {
               <button className="btn secondary" style={{ height: 54 }} onClick={() => frontend.showPage(1)}>{t('Nav.Settings')}</button>
               <button className="btn secondary" style={{ height: 54 }} onClick={() => frontend.showPage(2)}>{t('Col.Players')}</button>
               {showPause && <button className="btn secondary" style={{ height: 54 }} onClick={() => { frontend.vote('pause'); frontend.close(); }}>{t('MatchMenu.RequestPause')}</button>}
+              {!spectator && <SaveButton />}
+              {showSaveExit && <button className="btn secondary" style={{ height: 54 }} onClick={() => { frontend.vote('saveExit'); frontend.close(); }}>{t('MatchMenu.SaveAndExit')}</button>}
               <button className="btn danger" style={{ height: 54, marginTop: 22 }} onClick={() => setConfirming(true)}>{spectator ? t('MatchMenu.StopWatching') : t('MatchMenu.Surrender')}</button>
               {engine.canQuit && <button className="btn secondary" style={{ height: 54 }} onClick={() => setExiting(true)}>{t('MatchMenu.Exit')}</button>}
               <span className="faint key-hint" style={{ marginTop: 8 }}>{t('Hint.EscReturn')}</span>
@@ -439,8 +486,11 @@ function MatchWaiting() {
   const note = paused ? (state.solo ? f('Waiting.PausedSolo', paused.name) : f('Waiting.Paused', paused.name, clock(paused.secondsLeft)))
     : state.canVote ? t('Waiting.Text') : t('Waiting.Spectator');
   const showResume = !!paused && state.canVote;
+  // While the game waits, the players may also save and exit: asked for and agreed to as in the menu.
+  const showSaveExit = state.canVote && !state.saveExit;
   return (
     <div className="overlay-page">
+      <SaveExitRequest />
       <div className="overlay-grid with-chat" style={{ gridTemplateRows: 'auto minmax(0,1fr) auto', columnGap: 40 }}>
         <div className="stack" style={{ gap: 6 }}>
           <span className="label" style={{ fontSize: 16 }}>{state.players.length === 0 && paused ? t('Waiting.PauseTitle') : t('Waiting.Title')}</span>
@@ -459,6 +509,7 @@ function MatchWaiting() {
             <button className="btn danger" style={{ width: 240, height: 60 }} onClick={() => setConfirming(true)}>{state.canVote ? t('MatchMenu.Surrender') : t('MatchMenu.StopWatching')}</button>
             <span className="grow" />
             {showResume && <button className="btn primary" style={{ width: 260, height: 60 }} disabled={paused?.mine} onClick={() => frontend.vote('resume')}>{f('Waiting.Resume', paused!.votes, paused!.needed)}</button>}
+            {showSaveExit && <button className="btn secondary" style={{ width: 240, height: 60 }} onClick={() => frontend.vote('saveExit')}>{t('MatchMenu.SaveAndExit')}</button>}
             <button className="btn secondary" style={{ width: 240, height: 60 }} onClick={() => frontend.showPage(1)}>{t('Nav.Settings')}</button>
           </div>
         )}

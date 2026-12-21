@@ -70,10 +70,12 @@ export function Results() {
   const mine = result.watched ? undefined : result.players.find((p) => p.login === me && p.bot === null);
   // The player's own ending in a match that goes on for the others: his numbers now, the whole result later.
   const out = result.state === MatchState.Running;
-  const decided = !result.serverFailed && result.state !== MatchState.Abandoned && result.players.some((p) => p.won);
+  // Every player agreed to save and exit: nobody won or lost.
+  const saved = result.state === MatchState.Saved;
+  const decided = !saved && !result.serverFailed && result.state !== MatchState.Abandoned && result.players.some((p) => p.won);
   const withBots = result.players.some((p) => p.bot !== null);
-  const title = out ? t('Results.Defeat') : !decided ? t('Results.NoResult') : mine ? (mine.won ? t('Results.Victory') : t('Results.Defeat')) : t('Results.Over');
-  const subtitle = out ? t('Results.GoesOn') : result.serverFailed ? t('Results.ServerFailed')
+  const title = out ? t('Results.Defeat') : saved ? t('Results.Saved') : !decided ? t('Results.NoResult') : mine ? (mine.won ? t('Results.Victory') : t('Results.Defeat')) : t('Results.Over');
+  const subtitle = out ? t('Results.GoesOn') : saved ? '' : result.serverFailed ? t('Results.ServerFailed')
     : !decided ? t('Results.NoWinner')
       : withBots ? t('Results.WithBots')
         : result.rated ? t('Results.Rated') : '';
@@ -126,7 +128,7 @@ export function Results() {
                 <span className="semibold ellipsis" style={{ fontSize: 18 }}>{p.bot !== null ? botName(p.bot) : p.login}</span>
                 <span className="muted" style={{ fontSize: 14 }}>{armyName(p.army, gameOf(result.game))}</span>
               </span>
-              <span className={p.won ? 'good' : ''}>{p.won ? t('Results.Win') : t('Results.Loss')}</span>
+              <span className={p.won ? 'good' : ''}>{saved ? '—' : p.won ? t('Results.Win') : t('Results.Loss')}</span>
               <span className="num semibold" data-label={t('Col.Score')}>{s ? number(s.score) : '—'}</span>
               <span className="num" data-label={t('Col.Earned')}>{s ? money(s.moneyEarned) : '—'}</span>
               <span className="num muted" data-label={t('Col.Spent')}>{s ? money(s.moneySpent) : '—'}</span>

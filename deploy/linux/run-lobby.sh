@@ -73,6 +73,10 @@ export Lobby__GameServer__GameDirectory="$GAME_DIR"
 export Lobby__GameServer__MatchesDirectory="$DATA/matches"
 # The reports that players send from the client, a zip and a .json each, 1 GB at most.
 export Lobby__Reports__Directory="$DATA/reports"
+# The replays of the games, which the nodes send when a game ends, a .rep each.
+export Lobby__Replays__Directory="$DATA/replays"
+# REPLAY_HIDDEN_LOGINS: a regular expression of logins, as of test accounts; a replay whose people all match it is neither kept nor listed.
+[ -n "${REPLAY_HIDDEN_LOGINS:-}" ] && export Lobby__Replays__HiddenLogins="$REPLAY_HIDDEN_LOGINS"
 export Lobby__CustomMapsDirectory="$HERE/custom-maps"
 # The site of commanders-online.net, with the archive for the players in site/download.
 export Lobby__SiteDirectory="$HERE/site"

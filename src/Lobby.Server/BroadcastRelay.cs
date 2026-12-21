@@ -124,6 +124,14 @@ public sealed class BroadcastRelay
         return Ticket(broadcast, userId);
     }
 
+    /// <summary>Whether a ticket is the one of a spectator of the broadcast of a game.</summary>
+    public bool IsTicket(Guid matchId, Guid userId, string ticket)
+    {
+        if (!_broadcasts.TryGetValue(matchId, out Broadcast? broadcast))
+            return false;
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(ticket.ToUpperInvariant()), Encoding.ASCII.GetBytes(Ticket(broadcast, userId)));
+    }
+
     private static string Ticket(Broadcast broadcast, Guid userId) =>
         Convert.ToHexString(HMACSHA256.HashData(Encoding.ASCII.GetBytes(broadcast.Token), userId.ToByteArray()))[..16];
 

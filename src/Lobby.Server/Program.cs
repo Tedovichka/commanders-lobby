@@ -8,6 +8,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 
+// The replays that games left in the folders of a node go to the lobby (ReplayUploader).
+if (args.Contains(ReplayUploader.Switch))
+{
+    Environment.ExitCode = await ReplayUploader.RunAsync(args, Console.Out);
+    return;
+}
+
 // The server kit is also a game node, which runs game servers for a lobby elsewhere (GameNode.cs).
 if (args.Contains(GameNode.Switch))
 {
@@ -57,6 +64,8 @@ builder.Services.AddHostedService<PingService>();
 // The reports of problems that players send from the client.
 builder.Services.AddSingleton<ReportStore>();
 builder.Services.AddSingleton<ReportLimiter>();
+// The replays of the games, which the nodes send.
+builder.Services.AddSingleton<ReplayStore>();
 
 builder.Services.AddAuthentication(SessionAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthenticationHandler>(SessionAuthenticationHandler.SchemeName, null);
@@ -169,11 +178,24 @@ app.MapGet(LobbyRoutes.MapFile, (string id, string name, Catalog catalog) =>
         ? Results.File(file.Path, "application/octet-stream")
         : Results.NotFound());
 app.MapReports();
+app.MapReplays();
 app.MapHub<LobbyHub>(LobbyRoutes.Hub);
 // The broadcasts of the games: game servers send theirs, spectators watch them late.
 app.MapPost("/relay/{matchId:guid}", (Guid matchId, HttpContext context, BroadcastRelay relay) => relay.UploadAsync(matchId, context));
 app.MapGet("/relay/{matchId:guid}/watch/{userId:guid}", (Guid matchId, Guid userId, HttpContext context, BroadcastRelay relay) =>
     relay.WatchAsync(matchId, userId, context));
+// The orders of the spectator of the playback of a replay, beside its broadcast, with the same ticket. A GET, which the shell
+// of the desktop app passes on as it does the broadcast.
+app.MapGet("/relay/{matchId:guid}/control/{userId:guid}", async (Guid matchId, Guid userId, int? paused, int? speed, long? seek, HttpContext context,
+    MatchManager matches) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    if (paused is not (0 or 1))
+        return Results.StatusCode(StatusCodes.Status400BadRequest);
+    int status = await matches.ControlPlaybackAsync(matchId, userId, context.Request.Headers[BroadcastRelay.TicketHeader].ToString(), paused == 1,
+        speed ?? 1, seek);
+    return status == StatusCodes.Status204NoContent ? Results.NoContent() : Results.StatusCode(status);
+});
 // The games of the players, when they go through this service.
 app.Map(LobbyRoutes.ConnectionProbe, ConnectionProbe.RunAsync);
 app.Map(LobbyRoutes.GameTunnel, (Guid matchId, HttpContext context, GameTunnel tunnel) => tunnel.RunAsync(matchId, context));

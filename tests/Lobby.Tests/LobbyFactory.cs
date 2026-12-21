@@ -137,6 +137,8 @@ public class LobbyFactory : WebApplicationFactory<Program>
 
     public string ReportsDirectory => Path.Combine(_root, "reports");
 
+    public string ReplaysDirectory => Path.Combine(_root, "replays");
+
     /// <summary>The custom map of maps.json, with small stand-in files.</summary>
     public const string CustomMapId = "destruction-station-32";
     public const string CustomMapFolder = "Destruction Station 32";
@@ -160,6 +162,9 @@ public class LobbyFactory : WebApplicationFactory<Program>
         builder.UseSetting("Lobby:Database:ConnectionString", "Data Source=" + Path.Combine(_root, "lobby.db"));
         builder.UseSetting("Lobby:GameServer:MatchesDirectory", MatchesDirectory);
         builder.UseSetting("Lobby:Reports:Directory", ReportsDirectory);
+        builder.UseSetting("Lobby:Replays:Directory", ReplaysDirectory);
+        // The tests of the list see the replays that no game server plays too; ListOnlyWatchable checks the default.
+        builder.UseSetting("Lobby:Replays:ListAll", "true");
         builder.UseSetting("Lobby:AuthRequestsPerMinute", "100000");
         builder.UseSetting("Lobby:PingListenPort", "0");
         // Away from the ports of the game servers of a lobby that runs on this machine, for the tests of the tunnel, and
@@ -170,6 +175,8 @@ public class LobbyFactory : WebApplicationFactory<Program>
         builder.UseSetting("Lobby:GameServer:MaxGames", "100");
         // Spectators see a second late, so the tests of the relay need not wait long.
         builder.UseSetting("Lobby:SpectatorDelaySeconds", "1");
+        // The results come as soon as a game ends; EndShowTests keep the end that the game shows first.
+        builder.UseSetting("Lobby:GameServer:EndShowSeconds", "0");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IGameServerLauncher>();

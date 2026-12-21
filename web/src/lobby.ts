@@ -5,7 +5,7 @@ import {
   Channels, HubQuery, Routes,
   type AuthResponse, type BotDifficulty, type ChatMessage, type CreateRoomRequest, type ErrorResponse, type GameInfo, type GameTicket,
   type LobbyState, type MapInfo, type MatchInfo, type MatchPlayerStatus, type MatchResult, type MatchServerStatus, type RegionInfo, type RoomInfo,
-  type RecentPlay, type RoomSettings, type ServerCapacity, type SlotChange, type UserProfile, isOpenChannel,
+  type RecentPlay, type ReplayPage, type RoomSettings, type SavedGameInfo, type ServerCapacity, type SlotChange, type UserProfile, isOpenChannel,
 } from './contracts';
 import { errorText, f, t } from './text';
 import { loadedBuild, siteVersion } from './siteVersion';
@@ -44,6 +44,8 @@ export interface LobbyView {
   recent: RecentPlay | null;
   /** The maps the player marked in the choice of a map, the latest last. */
   favorites: string[];
+  /** The saved games of the player's matches, newest first. */
+  saved: SavedGameInfo[];
   /** The ticket of a match that starts now, for the engine. */
   starting: GameTicket | null;
   result: MatchResult | null;
@@ -151,7 +153,7 @@ function hubError(error: unknown): LobbyError {
 export class Lobby {
   private view: LobbyView = {
     phase: 'starting', me: null, online: [], rooms: [], matches: [], myRoom: null, activeGame: null, rejoinUntil: 0,
-    servers: null, chat: {}, unread: {}, recent: null, favorites: [], starting: null, result: null, awaitingResult: null, notice: '', elsewhere: null,
+    servers: null, chat: {}, unread: {}, recent: null, favorites: [], saved: [], starting: null, result: null, awaitingResult: null, notice: '', elsewhere: null,
     maps: [], regions: [], games: [],
   };
   private readonly listeners = new Set<() => void>();
@@ -281,7 +283,7 @@ export class Lobby {
     const hub = this.hub;
     this.hub = null;
     await hub?.stop();
-    this.set({ phase: 'signedOut', notice: '', elsewhere: null, me: null, myRoom: null, activeGame: null, rooms: [], matches: [], chat: {}, unread: {}, recent: null, starting: null, result: null, awaitingResult: null });
+    this.set({ phase: 'signedOut', notice: '', elsewhere: null, me: null, myRoom: null, activeGame: null, rooms: [], matches: [], chat: {}, unread: {}, recent: null, saved: [], starting: null, result: null, awaitingResult: null });
     this.historyLoaded.clear();
   }
 
@@ -326,7 +328,10 @@ export class Lobby {
         : [...this.view.matches, match];
       this.set({ matches });
     });
-    hub.on('MatchEnded', (result: MatchResult) => this.takeResult(result));
+    hub.on('MatchEnded', (result: MatchResult) => {
+      this.takeResult(result);
+      void this.loadSaved();
+    });
     hub.on('ServersChanged', (servers: ServerCapacity) => this.set({ servers }));
     hub.on('SiteUpdated', () => siteVersion.markUpdated());
     hub.on('SignedInElsewhere', () => this.goElsewhere(hub, 'lobby'));
@@ -415,6 +420,7 @@ export class Lobby {
       this.takeResult(state.result);
     void this.loadRecent();
     void this.loadFavorites();
+    void this.loadSaved();
     // The open channels shown before the link went take the lines they missed.
     const shown = [...this.historyLoaded];
     this.historyLoaded.clear();
@@ -430,6 +436,24 @@ export class Lobby {
       // A lobby of before it has none: nothing is offered.
     }
   }
+
+  /** The saved games of the player's matches: after the state, and after each ending, which may bring one. */
+  loadSaved = async () => {
+    try {
+      this.set({ saved: await this.invoke<SavedGameInfo[]>('GetSavedGames') });
+    } catch {
+      // A lobby of before them has none.
+    }
+  };
+
+  /** A room of the saved game, with the player in his place of its match. */
+  resumeSaved = async (id: string) => this.mine(await this.invoke<RoomInfo>('ResumeSavedGame', id));
+
+  /** The player lets a saved game go. */
+  deleteSaved = async (id: string) => {
+    await this.invoke<boolean>('DeleteSavedGame', id);
+    this.set({ saved: this.view.saved.filter((s) => s.id !== id) });
+  };
 
   /** The maps the player marked, from his account. */
   private async loadFavorites() {
@@ -606,6 +630,11 @@ export class Lobby {
     const ticket = await this.invoke<GameTicket>('Spectate', matchId);
     this.set({ starting: ticket, result: null, awaitingResult: null });
   };
+  /** WATCH of a replay: a game server plays it for this player, whose engine watches it as a spectator. */
+  watchReplay = async (replayId: string) => {
+    const ticket = await this.invoke<GameTicket>('WatchReplay', replayId);
+    this.set({ starting: ticket, result: null, awaitingResult: null });
+  };
   rejoin = async () => {
     const ticket = await this.invoke<GameTicket>('Rejoin').catch((error: unknown) => {
       if (error instanceof LobbyError && error.code === 'no_game')
@@ -695,6 +724,9 @@ export class Lobby {
 
   /** The list of games again, with the players of this week. */
   refreshGames = async () => this.set({ games: await this.http<GameInfo[]>('GET', Routes.games) });
+
+  /** A page of the list of the replays, by its query (replays.ts replayQuery); only mine with the session of the player. */
+  replays = async (query: string) => this.http<ReplayPage>('GET', Routes.replays + query);
 
   /** The list of maps again, for a room on a map that the page did not know. */
   refreshMaps = async () => this.set({ maps: await this.http<MapInfo[]>('GET', Routes.maps) });

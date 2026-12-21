@@ -50,7 +50,11 @@ export interface PauseVote { by: number; name: string; secondsLeft: number; vote
 
 /** solo: the pause of a match of one human against bots, which lasts until he goes on; its secondsLeft are how long the
  *  server keeps the match at most (a day), no countdown to show. */
-export interface WaitingState { canVote: boolean; players: WaitingPlayer[]; request: PauseVote | null; paused: PauseVote | null; solo: boolean }
+export interface WaitingState {
+  canVote: boolean; players: WaitingPlayer[]; request: PauseVote | null; paused: PauseVote | null; solo: boolean;
+  /** A save and exit that a player asks for: every player who plays must agree, then the match ends as saved. */
+  saveExit: PauseVote | null;
+}
 
 export const isPaused = (state: WaitingState | null) => !!state && (state.players.length > 0 || state.paused !== null);
 
@@ -93,7 +97,7 @@ function parsePause(line: string): PauseVote | null {
   return { by: Number(f[0]), secondsLeft: Number(f[1]), votes: Number(f[2]), needed: Number(f[3]), mine: Number(f[4]) !== 0, name: f.slice(5).join('\t') };
 }
 
-/** ParseWaiting of GameFrontend: "vote=1", then a line for each player, request= and paused=, solo=1 for a solo pause. */
+/** ParseWaiting of GameFrontend: "vote=1", then a line for each player, request=, saveexit= and paused=, solo=1 for a solo pause. */
 function parseWaiting(payload: Uint8Array): WaitingState | null {
   const lines = text.decode(payload).split('\n').filter((l) => l.length > 0);
   if (lines.length < 2)
@@ -101,6 +105,7 @@ function parseWaiting(payload: Uint8Array): WaitingState | null {
   const players: WaitingPlayer[] = [];
   let request: PauseVote | null = null;
   let paused: PauseVote | null = null;
+  let saveExit: PauseVote | null = null;
   let solo = false;
   for (const line of lines.slice(1)) {
     if (line === 'solo=1') {
@@ -115,6 +120,10 @@ function parseWaiting(payload: Uint8Array): WaitingState | null {
       paused = parsePause(line.slice('paused='.length));
       continue;
     }
+    if (line.startsWith('saveexit=')) {
+      saveExit = parsePause(line.slice('saveexit='.length));
+      continue;
+    }
     const f = line.split('\t');
     if (f.length < 10 || f.slice(0, 8).some((v) => Number.isNaN(Number(v))))
       continue;
@@ -124,7 +133,8 @@ function parseWaiting(payload: Uint8Array): WaitingState | null {
       myKick: (mine & 1) !== 0, myWait: (mine & 2) !== 0, waitNeeded: Number(f[6]), waited: Number(f[7]), color: f[8], name: f.slice(9).join('\t'),
     });
   }
-  return players.length === 0 && request === null && paused === null ? null : { canVote: lines[0] === 'vote=1', players, request, paused, solo };
+  return players.length === 0 && request === null && paused === null && saveExit === null ? null
+    : { canVote: lines[0] === 'vote=1', players, request, paused, solo, saveExit };
 }
 
 function parseSettings(payload: Uint8Array): Record<string, number> {
@@ -417,8 +427,10 @@ export class Frontend {
     this.send(ToGamePixelRatio, new Uint8Array([ratio & 0xff, ratio >> 8]));
   }
 
-  vote(kind: 'kick' | 'wait' | 'pause' | 'resume', playerIndex = -1) {
-    const code = kind === 'kick' ? 0 : kind === 'wait' ? 1 : kind === 'pause' ? 2 : 3;
+  /** A vote of the player to the game server (EngineVote of the engine); 'save' asks for a save of the game, 'saveExit' asks to
+   *  save and end the match as saved, or agrees to it. */
+  vote(kind: 'kick' | 'wait' | 'pause' | 'resume' | 'save' | 'saveExit', playerIndex = -1) {
+    const code = kind === 'kick' ? 0 : kind === 'wait' ? 1 : kind === 'pause' ? 2 : kind === 'resume' ? 3 : kind === 'save' ? 4 : 5;
     this.send(ToGameVote, new Uint8Array([code, playerIndex & 0xff]));
   }
 

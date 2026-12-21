@@ -99,9 +99,9 @@ class GameSync {
 
   getWatch = () => this.watch;
 
-  /** WATCH: the match of that game, watched once the engine runs its game. */
-  startWatch(matchId: string, game: string) {
-    this.setWatch({ matchId, game, downloading: false });
+  /** WATCH: the match of that game, watched once the engine runs its game; with replay, the replay of that id, which a game server plays. */
+  startWatch(matchId: string, game: string, replay = false) {
+    this.setWatch({ matchId, game, downloading: false, replay });
     this.update();
   }
 
@@ -197,8 +197,8 @@ class GameSync {
     if (!watch)
       return;
     const view = lobby.get();
-    const match = view.matches.find((m) => m.id === watch.matchId);
-    if (!match) {
+    // A replay stays to watch; a match may end meanwhile.
+    if (!watch.replay && !view.matches.some((m) => m.id === watch.matchId)) {
       this.cancelWatch(t('Games.WatchEnded'));
       return;
     }
@@ -216,7 +216,7 @@ class GameSync {
     const engineView = engine.get();
     if (engine.game.id === watch.game && engine.readyWithGame && engineView.state === 'ready' && !engineView.restarting && !this.switching) {
       this.setWatch(null);
-      void lobby.run(() => lobby.spectate(match.id));
+      void lobby.run(() => (watch.replay ? lobby.watchReplay(watch.matchId) : lobby.spectate(watch.matchId)));
     }
   }
 
@@ -347,5 +347,6 @@ export const gameSync = new GameSync();
 export interface GameFailure { game: string; message: string }
 
 /** A match to WATCH while its game comes: downloading, once its mod's download was seen to run. */
-export interface WatchRequest { matchId: string; game: string; downloading: boolean }
+/** replay: matchId is that of a replay of the REPLAYS page, not of a match that is on. */
+export interface WatchRequest { matchId: string; game: string; downloading: boolean; replay?: boolean }
 export interface BenchRequest { game: string; detail?: string; downloading: boolean }

@@ -194,6 +194,10 @@ public sealed class SlotData
     /// <summary>The bot of the room's map (GameMap.Bot): it stays, and its army, team and start are the map's.</summary>
     public bool Locked { get; set; }
 
+    /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The person of the saved game whose place this is, in a room of a
+    /// saved game (Room.Resume): only he takes it.</summary>
+    public Guid? ReservedFor { get; set; }
+
     public void Clear(SlotState state)
     {
         MapProgress = 100;
@@ -210,6 +214,7 @@ public sealed class SlotData
         StartPosition = -1;
         Ready = false;
         Locked = false;
+        ReservedFor = null;
     }
 }
 
@@ -226,6 +231,10 @@ public sealed class Room
     public Guid HostId { get; set; }
     public SlotData[] Slots { get; } = Enumerable.Range(0, GameOptionsBuilder.MaxPlayers).Select(_ => new SlotData()).ToArray();
     public bool Starting { get; set; }
+
+    /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The saved game the room plays on from, or null: its slots are those
+    /// of the saved game, which nothing in the room changes.</summary>
+    public SavedResume? Resume { get; init; }
 
     /// <summary>The people in the room.</summary>
     public IEnumerable<SlotData> Players => Slots.Where(s => s.State == SlotState.Player);
@@ -309,6 +318,78 @@ public sealed class RoomManager
     }
 
     /// <summary>
+    /// TheSuperHackers @feature tedovichka 21/12/2026 A room of a saved game: the map, the game and the slots of its match, the
+    /// bots ready, the place of each person kept for him, and the one who opens it in his own place as its host.
+    /// </summary>
+    public RoomInfo CreateResume(Guid userId, string login, string name, GameEntry game, GameMap map, string region, SavedResume resume)
+    {
+        lock (_lock)
+        {
+            if (_roomOfUser.ContainsKey(userId))
+                throw new LobbyException("already_in_room", "Leave your room first.");
+            if (_rooms.Values.Any(r => r.Resume?.MatchId == resume.MatchId))
+                throw new LobbyException("resume_open", "A room plays on from a save of this match already: join it.");
+            var room = new Room
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                Map = map,
+                Game = game,
+                Region = region,
+                Settings = resume.Settings,
+                HostId = userId,
+                Resume = resume,
+            };
+            for (int i = 0; i < room.Slots.Length; ++i)
+                room.Slots[i].Clear(SlotState.Closed);
+            foreach (PlayerSetup player in resume.Players)
+            {
+                if (player.Slot < 0 || player.Slot >= room.Slots.Length)
+                    continue;
+                SlotData slot = room.Slots[player.Slot];
+                slot.Clear(player.IsBot ? SlotState.Bot : SlotState.Open);
+                (slot.Army, slot.Color, slot.Team, slot.StartPosition, slot.Locked) = (player.Army, player.Color, player.Team, player.StartPosition, true);
+                if (player.Bot is BotDifficulty bot)
+                {
+                    slot.Bot = bot;
+                    slot.Ready = true;
+                }
+                else
+                {
+                    slot.ReservedFor = player.UserId;
+                    slot.Login = player.Login;
+                }
+            }
+            int own = Array.FindIndex(room.Slots, s => s.ReservedFor == userId);
+            if (own < 0)
+                throw new LobbyException("not_your_save", "Only the players of its match play on from a saved game.");
+            SeatReserved(room, own, userId, login);
+            _rooms[room.Id] = room;
+            return ToInfo(room);
+        }
+    }
+
+    /// <summary>A person of the saved game into his place, which keeps what the match had. Under the lock.</summary>
+    private void SeatReserved(Room room, int index, Guid userId, string login)
+    {
+        SlotData slot = room.Slots[index];
+        slot.State = SlotState.Player;
+        slot.UserId = userId;
+        slot.Login = login;
+        slot.Ready = false;
+        slot.MapProgress = room.Map.Custom ? 0 : 100;
+        slot.GameProgress = GameOf(userId) == room.Game.Id ? 100 : 0;
+        _roomOfUser[userId] = room.Id;
+    }
+
+    /// <summary>A room of a saved game changes nothing of the saved game. Under the lock.</summary>
+    private static void RefuseInResume(Room room)
+    {
+        if (room.Resume is not null)
+            throw new LobbyException("resume_fixed", "A saved game plays on as it was saved.");
+    }
+
+    /// <summary>
     /// Hard bots in every other slot, ready to start. The players of a side are a team and start on
     /// its half of the map: the host and the first bots on the first side, the other bots on the second.
     /// </summary>
@@ -378,6 +459,15 @@ public sealed class RoomManager
             if (room.PasswordHash is not null &&
                 (password is null || !CryptographicOperations.FixedTimeEquals(room.PasswordHash, HashPassword(password))))
                 throw new LobbyException("wrong_password", "Wrong room password.");
+            // A room of a saved game is for the people of the saved game, each in his own place.
+            if (room.Resume is not null)
+            {
+                int reserved = Array.FindIndex(room.Slots, s => s.ReservedFor == userId && s.State == SlotState.Open);
+                if (reserved < 0)
+                    throw new LobbyException("resume_reserved", "This room plays on from a saved game of other players.");
+                SeatReserved(room, reserved, userId, login);
+                return ToInfo(room);
+            }
             int free = Array.FindIndex(room.Slots, s => s.State == SlotState.Open);
             if (free < 0)
                 throw new LobbyException("room_full", "The room is full.");
@@ -445,7 +535,11 @@ public sealed class RoomManager
                 return null;
             roomId = id;
             SlotData slot = room.Slots.First(s => s.UserId == userId);
-            slot.Clear(SlotState.Open);
+            // In a room of a saved game the place stays his, as the match had it.
+            if (slot.ReservedFor is not null)
+                (slot.State, slot.UserId, slot.Ready) = (SlotState.Open, null, false);
+            else
+                slot.Clear(SlotState.Open);
             SlotData? next = room.Players.FirstOrDefault();
             if (next is null)
             {
@@ -463,6 +557,7 @@ public sealed class RoomManager
         lock (_lock)
         {
             Room room = RoomOfLocked(userId);
+            RefuseInResume(room);
             return ApplyChange(room, room.Slots.First(s => s.UserId == userId), change);
         }
     }
@@ -511,6 +606,7 @@ public sealed class RoomManager
         lock (_lock)
         {
             Room room = HostRoomLocked(userId);
+            RefuseInResume(room);
             if (index < 0 || index >= room.Map.MaxPlayers)
                 throw new LobbyException("invalid_slot", "There is no such slot on this map.");
             SlotData slot = room.Slots[index];
@@ -553,6 +649,7 @@ public sealed class RoomManager
             Room room = RoomOfLocked(userId);
             if (room.HostId != userId)
                 throw new LobbyException("not_host", "Only the host changes the map.");
+            RefuseInResume(room);
             if (!Catalog.IsMapOf(map, room.Game))
                 throw new LobbyException("map_not_in_game", $"{room.Game.Name} has no such map.");
             // The bot of the old map goes with it, and a bot in the place of the new map's own gives way to that one.
@@ -605,6 +702,7 @@ public sealed class RoomManager
             Room room = RoomOfLocked(userId);
             if (room.HostId != userId)
                 throw new LobbyException("not_host", "Only the host changes the settings.");
+            RefuseInResume(room);
             if (settings.Rated && (room.Slots.Any(s => s.State == SlotState.Bot) || !room.Game.Ladder || !settings.Ratable))
                 settings = settings with { Rated = false };
             if (room.Settings == settings)
@@ -622,6 +720,7 @@ public sealed class RoomManager
         lock (_lock)
         {
             Room room = HostRoomLocked(userId);
+            RefuseInResume(room);
             if (index < 0 || index >= room.Slots.Length || room.Slots[index].State != SlotState.Bot)
                 throw new LobbyException("not_bot", "There is no bot in this slot.");
             return ApplyChange(room, room.Slots[index], change);
@@ -704,7 +803,10 @@ public sealed class RoomManager
             if (room.Starting)
                 throw new LobbyException("room_starting", "The game is already starting.");
             List<SlotData> players = room.Players.ToList();
-            if (room.Participants.Count() < 2 && !allowSolo)
+            // A saved game plays on with all of its people.
+            if (room.Slots.FirstOrDefault(s => s.ReservedFor is not null && s.State != SlotState.Player) is SlotData away)
+                throw new LobbyException("resume_missing", $"{away.Login} is not in the room yet.");
+            if (room.Participants.Count() < 2 && !allowSolo && room.Resume is null)
                 throw new LobbyException("not_enough_players", "A game needs at least two players.");
             if (players.Any(p => p.UserId != room.HostId && !p.Ready))
                 throw new LobbyException("not_ready", "Every player must be ready.");
@@ -776,7 +878,7 @@ public sealed class RoomManager
         var slots = room.Slots.Select((s, i) => new SlotInfo(i, s.State, s.UserId, s.Login, s.Army, s.Color, s.Team, s.StartPosition,
             s.Ready, s.State == SlotState.Player && s.UserId == room.HostId, s.Bot, s.MapProgress, s.Problem, s.RoundTripMs, s.GameProgress, s.Locked)).ToList();
         return new RoomInfo(room.Id, room.Name, room.Map.Id, room.Map.Name, room.Region, host, room.Participants.Count(), room.Map.MaxPlayers,
-            room.PasswordHash is not null, room.Starting, room.Settings, slots, room.Game.Id);
+            room.PasswordHash is not null, room.Starting, room.Settings, slots, room.Game.Id, room.Resume?.SavedGameId);
     }
 }
 

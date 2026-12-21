@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -111,7 +112,8 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
     private string NodeGameDirectory => Path.Combine(_root, "game");
 
     private NodeAgent Agent(FakeLauncher launcher, string name, int firstPort, string build = NodeLobbyFactory.Build, double drainExitMinutes = 0,
-        IHostApplicationLifetime? lifetime = null, string drainFile = "", Dictionary<string, string>? settings = null)
+        IHostApplicationLifetime? lifetime = null, string drainFile = "", Dictionary<string, string>? settings = null, string releases = "",
+        Func<string, IGameServerLauncher>? releaseLaunchers = null)
     {
         // The key in a file, as run-node.sh gives it.
         Directory.CreateDirectory(_root);
@@ -129,6 +131,7 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
             RelayPort = 5191,
             DrainExitMinutes = drainExitMinutes,
             DrainFile = drainFile,
+            ReleasesDirectory = releases,
         };
         var lobby = new LobbyOptions
         {
@@ -137,7 +140,7 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
                 Settings = settings ?? new() },
         };
         return new NodeAgent(Options.Create(node), Options.Create(lobby), launcher, new TestNodeConnector(_factory), NullLogger<NodeAgent>.Instance,
-            lifetime: lifetime);
+            lifetime: lifetime, releaseLaunchers: releaseLaunchers);
     }
 
     /// <summary>The service of a node, as far as the node stops it.</summary>
@@ -353,6 +356,294 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
             await agent.StopAsync(CancellationToken.None);
             // The node went away: no servers again.
             await Wait.ForAsync(gone);
+        }
+    }
+
+    // The lobby looks at its game servers once a second and tells everybody of a change. One who read the lobby between two
+    // looks, as a node went and another came, gets the room of the next look, though it is what the others were told last.
+    [Fact]
+    public async Task APlayerWhoReadsTheLobbyWhileItsNodesChangeGetsTheRoomThatComesAfter()
+    {
+        NodeRegistry registry = _factory.Services.GetRequiredService<NodeRegistry>();
+        AuthResponse player = await _factory.RegisterAsync("NodeChanges");
+        await using HubConnection hub = await _factory.ConnectAsync(player.Token);
+        Assert.Equal(0, (await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState)).Servers!.Servers);
+        TaskCompletionSource<ServerCapacity> first = Wait.On<ServerCapacity>(hub, nameof(ILobbyClient.ServersChanged), c => c.Servers == 1);
+        NodeAgent goes = Agent(new FakeLauncher(), "goes-first", 38470);
+        NodeAgent? comes = null;
+        await goes.StartAsync(CancellationToken.None);
+        try
+        {
+            Assert.Equal(new ServerCapacity(1, 1), await Wait.ForAsync(first));
+
+            // Right after a look: the node goes, the player reads the lobby, another node comes, all before the next look.
+            await goes.StopAsync(CancellationToken.None);
+            DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (registry.ByName("goes-first") is not null)
+            {
+                Assert.True(DateTime.UtcNow < until, "The lobby still has the node that went.");
+                await Task.Delay(10);
+            }
+            TaskCompletionSource<ServerCapacity> free = Wait.On<ServerCapacity>(hub, nameof(ILobbyClient.ServersChanged), c => !c.Full);
+            Assert.True((await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState)).Servers!.Full);
+            comes = Agent(new FakeLauncher(), "comes-next", 38480);
+            await comes.StartAsync(CancellationToken.None);
+            Assert.Equal(new ServerCapacity(1, 1), await Wait.ForAsync(free));
+        }
+        finally
+        {
+            TaskCompletionSource<ServerCapacity> gone = Wait.On<ServerCapacity>(hub, nameof(ILobbyClient.ServersChanged), c => c.Servers == 0);
+            await goes.StopAsync(CancellationToken.None);
+            if (comes is not null)
+            {
+                await comes.StopAsync(CancellationToken.None);
+                await Wait.ForAsync(gone);
+            }
+        }
+    }
+
+    // The replay of a game goes to the lobby once the node lets the game go and its game server is gone, with the status of
+    // its end, which tells how long a cut replay ran; the list of the site has it then, on the lobby's map.
+    [Fact]
+    public async Task ANodeSendsTheReplayOfAGameItLetsGoToTheLobby()
+    {
+        var launcher = new FakeLauncher();
+        NodeAgent agent = Agent(launcher, "replay-pc", 38350);
+        Guid matchId = Guid.NewGuid();
+        Assert.Null(await agent.StartGameAsync(new NodeGame(matchId, "gameOptions=" + TestReplays.Options() + "\n", null)));
+        (_, string directory) = launcher.Launches.Single();
+        byte[] replay = TestReplays.Make(TestReplays.Options(), frames: 0, end: 0);
+        await File.WriteAllBytesAsync(Path.Combine(directory, ReplayFolder.ReplayFile), replay);
+        await WriteStatusAsync(directory,
+            "{\"state\":\"finished\",\"logicFrame\":2700,\"logicFramesPerSecond\":30,\"gameOver\":true,\"players\":[{\"slot\":0,\"victorious\":true},{\"slot\":1,\"defeated\":true}]}");
+
+        agent.Forget(matchId);
+        Assert.True(launcher.Processes.Single().Killed);
+        ReplayInfo? sent = null;
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (sent is null && waited.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            await Task.Delay(100);
+            sent = (await _factory.CreateClient().GetFromJsonAsync<ReplayPage>(LobbyRoutes.Replays + "?limit=100"))!.Replays.FirstOrDefault(r => r.MatchId == matchId);
+        }
+        Assert.NotNull(sent);
+        Assert.Equal((90, "alpine-assault", "Alpine Assault", false), (sent.Seconds, sent.MapId, sent.MapName, sent.Complete));
+        Assert.Equal(new[] { "won", "lost" }, sent.Players.Select(p => p.Result));
+        Assert.Equal(replay, await _factory.CreateClient().GetByteArrayAsync(LobbyRoutes.ReplayFileUrl(matchId)));
+    }
+
+    // WATCH of a replay: a node of its build fetches it with its notes, its game server stands at the start until the relay
+    // has the spectator, then plays; the spectator gets the results at the end, and nothing of it counts as a match.
+    [Fact]
+    public async Task AReplayPlaysOnANodeOfItsBuildForItsSpectator()
+    {
+        Guid replayId = Guid.NewGuid();
+        // Played with the data of the game as the lobby has it.
+        string checksum = _factory.Services.GetRequiredService<GameCatalog>().Default.DataChecksum;
+        byte[] replay = TestReplays.Make(TestReplays.Options(), frames: 2700, end: 1_766_000_090,
+            dataChecksum: checksum.Length == 8 ? uint.Parse(checksum, System.Globalization.NumberStyles.HexNumber) : 0x5678,
+            start: (int)DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds());
+        string notes = TestReplays.Notes(NodeLobbyFactory.Build);
+        using (var upload = new HttpRequestMessage(HttpMethod.Post, NodeRoutes.ReplayUrl(replayId))
+            { Content = TestReplays.Form(replay, notes: notes, build: "") })
+        {
+            upload.Headers.Add(NodeRoutes.KeyHeader, NodeLobbyFactory.Key);
+            Assert.Equal(HttpStatusCode.OK, (await _factory.CreateClient().SendAsync(upload)).StatusCode);
+        }
+        // Its notes name the build that played it; until a node of that build comes, nobody can watch it.
+        async Task<bool> CanWatchAsync() => (await _factory.CreateClient().GetFromJsonAsync<ReplayPage>(LobbyRoutes.Replays + "?limit=100"))!
+            .Replays.Single(r => r.MatchId == replayId).CanWatch;
+        Assert.False(await CanWatchAsync());
+
+        AuthResponse viewer = await _factory.RegisterAsync("ReplayViewer");
+        await using HubConnection hub = await _factory.ConnectAsync(viewer.Token);
+        var launcher = new FakeLauncher();
+        NodeAgent agent = Agent(launcher, "replay-node", 38360);
+        await agent.StartAsync(CancellationToken.None);
+        try
+        {
+            DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (!await CanWatchAsync())
+            {
+                Assert.True(DateTime.UtcNow < until, "The replay did not become one to watch once a node of its build came.");
+                await Task.Delay(100);
+            }
+
+            GameTicket ticket = await hub.InvokeAsync<GameTicket>(LobbyMethods.WatchReplay, replayId);
+            Assert.True(ticket.Spectator);
+            Assert.Equal((2, 0), (ticket.Slot, ticket.SpectatorDelaySeconds));
+            Assert.Contains("HReplayViewer,", ticket.GameOptions);
+            Assert.StartsWith($"/relay/{ticket.MatchId:N}/watch/", ticket.RelayPath);
+
+            // The node has the replay and its notes, and plays them with the settings of the notes, after its own; no players.
+            (string configPath, string directory) = launcher.Launches.Single();
+            string config = await File.ReadAllTextAsync(configPath);
+            string played = Path.Combine(directory, NodeAgent.PlayedReplayFile);
+            Assert.Equal(played, Line(config, "playReplay="));
+            Assert.Equal(replay, await File.ReadAllBytesAsync(played));
+            Assert.Equal(notes, await File.ReadAllTextAsync(played + ".notes"));
+            Assert.EndsWith("logicFramesPerSecond=30\npathSearch=fast\ndeterministic=0\n", config);
+            Assert.Equal("0", Line(config, "spectatorDelaySeconds="));
+            Assert.DoesNotContain(config.Split('\n'), l => l.StartsWith("slot", StringComparison.Ordinal));
+
+            // The playback is no match of the lists, and stands until its spectator watches.
+            LobbyState state = await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState);
+            Assert.DoesNotContain(state.Matches, m => m.Id == ticket.MatchId);
+            string watched = Path.Combine(directory, MatchManager.WatchedFile);
+            await WriteStatusAsync(directory, "{\"state\":\"waiting\",\"logicFrame\":1,\"gameOver\":false,\"slots\":[]}");
+            await Task.Delay(1500);
+            Assert.False(File.Exists(watched));
+
+            // The broadcast of the playback goes to the relay; the spectator watches, and the game server plays.
+            var body = new Pipe();
+            var broadcast = new DefaultHttpContext();
+            broadcast.Request.Method = "POST";
+            broadcast.Request.Headers[BroadcastRelay.TokenHeader] = Line(config, "broadcastToken=");
+            broadcast.Request.Body = body.Reader.AsStream();
+            Task relaying = agent.RelayAsync(ticket.MatchId, broadcast);
+            await body.Writer.WriteAsync(Concat(Record(Hello, 1, 30, 0), Record(Keyframe, 1)));
+            Task<List<(byte Kind, int First)>> watching = WatchAsync(ticket.RelayPath, ticket.Token);
+            until = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (!File.Exists(watched))
+            {
+                Assert.True(DateTime.UtcNow < until, "The game server of the playback was not told that its spectator watches.");
+                await Task.Delay(100);
+            }
+
+            // The spectator pauses it, plays it faster and goes to a moment of it, with the ticket of its relay: the node writes
+            // the whole state for the game server each time, a new seek counting one more.
+            string controlPath = ticket.RelayPath.Replace("/watch/", "/control/");
+            async Task<HttpStatusCode> OrderAsync(string query, string? token)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, controlPath + query);
+                if (token is not null)
+                    request.Headers.Add(BroadcastRelay.TicketHeader, token);
+                return (await _factory.CreateClient().SendAsync(request)).StatusCode;
+            }
+            string control = Path.Combine(directory, MatchManager.ControlFile);
+            async Task ControlIsAsync(string expected)
+            {
+                DateTime by = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+                while (!File.Exists(control) || await File.ReadAllTextAsync(control) != expected)
+                {
+                    Assert.True(DateTime.UtcNow < by, $"The node did not write \"{expected}\" for the game server.");
+                    await Task.Delay(50);
+                }
+            }
+            Assert.Equal(HttpStatusCode.NoContent, await OrderAsync("?paused=1&speed=4", ticket.Token));
+            await ControlIsAsync("paused 1\nspeed 4\nseek 0 0\n");
+            Assert.Equal(HttpStatusCode.NoContent, await OrderAsync("?paused=0&speed=4&seek=900", ticket.Token));
+            await ControlIsAsync("paused 0\nspeed 4\nseek 900 1\n");
+            Assert.Equal(HttpStatusCode.NoContent, await OrderAsync("?paused=0&speed=2&seek=900", ticket.Token));
+            await ControlIsAsync("paused 0\nspeed 2\nseek 900 2\n");
+            // Another ticket, a speed it has not and an order without its state change nothing.
+            Assert.Equal(HttpStatusCode.Forbidden, await OrderAsync("?paused=1&speed=1", "0123456789ABCDEF"));
+            Assert.Equal(HttpStatusCode.Forbidden, await OrderAsync("?paused=1&speed=1", null));
+            Assert.Equal(HttpStatusCode.BadRequest, await OrderAsync("?paused=1&speed=3", ticket.Token));
+            Assert.Equal(HttpStatusCode.BadRequest, await OrderAsync("?speed=1", ticket.Token));
+            Assert.Equal(HttpStatusCode.NotFound, (await _factory.CreateClient().GetAsync($"/relay/{Guid.NewGuid():N}/control/{viewer.User.Id:N}?paused=0&speed=1")).StatusCode);
+            await Task.Delay(300);
+            Assert.Equal("paused 0\nspeed 2\nseek 900 2\n", await File.ReadAllTextAsync(control));
+
+            // A playback that goes back stands at the end of the game, and ends only with its game server or its spectator.
+            TaskCompletionSource<MatchResult> ended = Wait.On<MatchResult>(hub, nameof(ILobbyClient.MatchEnded));
+            await WriteStatusAsync(directory, "{\"state\":\"running\",\"logicFrame\":2700,\"gameOver\":true,\"slots\":[],"
+                + "\"playback\":{\"frame\":2700,\"length\":2700,\"speed\":1,\"paused\":false,\"ended\":true,\"seeking\":false,\"back\":true}}");
+            await Task.Delay(2500);
+            Assert.False(ended.Task.IsCompleted);
+
+            // The replay ends: the spectator sees its end and gets the results it played.
+            await WriteStatusAsync(directory, "{\"state\":\"finished\",\"logicFrame\":2700,\"gameOver\":true,\"slots\":[],"
+                + "\"players\":[{\"slot\":0,\"victorious\":true,\"score\":500},{\"slot\":1,\"defeated\":true,\"score\":20}]}");
+            MatchResult result = await Wait.ForAsync(ended);
+            Assert.Equal((ticket.MatchId, MatchState.Finished, true, false), (result.MatchId, result.State, result.Watched, result.Rated));
+            Assert.Equal(new[] { (TestReplays.HostLogin, true), ("", false) }, result.Players.Select(p => (p.Login, p.Won)));
+            await body.Writer.WriteAsync(Record(End, 1));
+            await body.Writer.CompleteAsync();
+            await relaying;
+            Assert.Contains((Keyframe, 1), await watching);
+
+            // The node sends no replay of a playback when it lets it go.
+            agent.Forget(ticket.MatchId);
+            await Task.Delay(500);
+            Assert.DoesNotContain((await _factory.CreateClient().GetFromJsonAsync<ReplayPage>(LobbyRoutes.Replays + "?limit=100"))!.Replays,
+                r => r.MatchId == ticket.MatchId);
+            using IServiceScope scope = _factory.Services.CreateScope();
+            Assert.False(await scope.ServiceProvider.GetRequiredService<LobbyDb>().Matches.AnyAsync(m => m.Id == ticket.MatchId));
+        }
+        finally
+        {
+            await agent.StopAsync(CancellationToken.None);
+        }
+    }
+
+    // A replay of an older build plays on the game server of the release of that build that the node keeps beside its own
+    // (node-release.sh), which the node names in its hello; the lobby says which builds its replays need.
+    [Fact]
+    public async Task AReplayOfAnOlderBuildPlaysOnTheGameServerOfItsRelease()
+    {
+        const string old = "0a1b2c3d";
+        string releases = Path.Combine(_root, "releases");
+        string release = Path.Combine(releases, "commanders-online-server-beta-v10-" + old);
+        Directory.CreateDirectory(Path.Combine(release, "game"));
+        File.WriteAllText(Path.Combine(release, "VERSION.txt"), $"Commanders Online server kit v10\nGame server: commit {old}, 2026-12-01\n");
+        File.WriteAllText(Path.Combine(release, "game", "run-game-server.sh"), "");
+        // Neither a release on its way nor a folder without a game server counts.
+        Directory.CreateDirectory(Path.Combine(releases, ".commanders-online-server-beta-v11-1b2c3d4e.part", "game"));
+        Directory.CreateDirectory(Path.Combine(releases, "notes"));
+
+        Guid replayId = Guid.NewGuid();
+        using (var upload = new HttpRequestMessage(HttpMethod.Post, NodeRoutes.ReplayUrl(replayId))
+            { Content = TestReplays.Form(TestReplays.Make(TestReplays.Options(), frames: 900, end: 1_766_000_030,
+                start: (int)DateTimeOffset.UtcNow.AddDays(-3).ToUnixTimeSeconds()), notes: TestReplays.Notes(old)) })
+        {
+            upload.Headers.Add(NodeRoutes.KeyHeader, NodeLobbyFactory.Key);
+            Assert.Equal(HttpStatusCode.OK, (await _factory.CreateClient().SendAsync(upload)).StatusCode);
+        }
+        using (var builds = new HttpRequestMessage(HttpMethod.Get, NodeRoutes.ReplayBuilds))
+        {
+            builds.Headers.Add(NodeRoutes.KeyHeader, NodeLobbyFactory.Key);
+            Assert.Contains(old, (await (await _factory.CreateClient().SendAsync(builds)).Content.ReadAsStringAsync()).Split('\n'));
+        }
+
+        var launcher = new FakeLauncher();
+        var olds = new FakeLauncher();
+        var commands = new List<string>();
+        NodeAgent agent = Agent(launcher, "release-node", 38370, releases: releases, releaseLaunchers: command =>
+        {
+            lock (commands)
+                commands.Add(command);
+            return olds;
+        });
+        Assert.Equal(new[] { old }, agent.ReleaseCommands().Keys);
+        // A build the node has no release of does not play there.
+        Assert.Contains("no release", await agent.StartGameAsync(new NodeGame(Guid.NewGuid(), "gameOptions=" + TestReplays.Options() + "\n", null,
+            Replay: replayId, Build: "9f8e7d6c")) ?? "");
+        AuthResponse viewer = await _factory.RegisterAsync("OldReplayViewer");
+        await using HubConnection hub = await _factory.ConnectAsync(viewer.Token);
+        await agent.StartAsync(CancellationToken.None);
+        try
+        {
+            NodeRegistry registry = _factory.Services.GetRequiredService<NodeRegistry>();
+            DateTime until = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (registry.ByName("release-node") is not NodeRegistry.Node node || node.ReplayBuilds?.Contains(old) != true)
+            {
+                Assert.True(DateTime.UtcNow < until, "The node did not name the build of its older release.");
+                await Task.Delay(100);
+            }
+            Assert.True((await _factory.CreateClient().GetFromJsonAsync<ReplayPage>(LobbyRoutes.Replays + "?limit=100"))!
+                .Replays.Single(r => r.MatchId == replayId).CanWatch);
+
+            GameTicket ticket = await hub.InvokeAsync<GameTicket>(LobbyMethods.WatchReplay, replayId);
+            Assert.Equal(new[] { Path.Combine(release, "game", "run-game-server.sh") }, commands);
+            (string configPath, string directory) = olds.Launches.Single();
+            Assert.Empty(launcher.Launches);
+            Assert.Equal(Path.Combine(directory, NodeAgent.PlayedReplayFile), Line(await File.ReadAllTextAsync(configPath), "playReplay="));
+            Assert.Equal(old, ticket.Build);
+        }
+        finally
+        {
+            await agent.StopAsync(CancellationToken.None);
         }
     }
 

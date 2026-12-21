@@ -24,6 +24,8 @@ export function Room({ room }: { room: RoomInfo }) {
   const meId = view.me?.id;
   const mySlot = room.slots.find((s) => s.state === SlotState.Player && s.userId === meId) ?? null;
   const isHost = mySlot?.isHost === true;
+  // A room of a saved game changes nothing of the save: each person of its match comes into his own place.
+  const resume = !!room.resume;
   const map = lobby.findMap(room.mapId);
   const download = useMapDownload(room);
   const game = gameOf(room.game);
@@ -80,7 +82,7 @@ export function Room({ room }: { room: RoomInfo }) {
   }, [room.id, mySlot?.index, view.recent]);
 
   // --- Starts on the map, as PickStart and ClearStart of the desktop client.
-  const places = (slot: SlotInfo) => slotControls(slot, map, slot.index === mySlot?.index, isHost).start;
+  const places = (slot: SlotInfo) => slotControls(slot, map, slot.index === mySlot?.index && !resume, isHost && !resume).start;
   const occupant = (start: number) => room.slots.find((s) => isTaken(s) && s.startPosition === start) ?? null;
   const nextWithoutStart = (from: number) =>
     room.slots.filter((s) => s.index >= from && s.startPosition < 0 && isTaken(s) && places(s)).sort((a, b) => a.index - b.index)[0] ?? null;
@@ -115,7 +117,9 @@ export function Room({ room }: { room: RoomInfo }) {
   // --- Ready and start.
   const players = room.slots.filter(isTaken);
   const othersReady = players.filter((p) => !p.isHost).every((p) => p.state === SlotState.Bot || p.ready);
-  const canStart = isHost && players.length >= 2 && othersReady && !gettingGame;
+  // The people of a saved game are all in its room before it plays on.
+  const awaited = resume && room.slots.some((s) => s.state === SlotState.Open && !!s.login);
+  const canStart = isHost && players.length >= 2 && othersReady && !awaited && !gettingGame;
   const hint = !isHost ? t('Room.HintGuest') : players.length < 2 ? t('Room.HintNeedPlayer') : othersReady ? t('Room.HintAllReady') : t('Room.HintWaiting');
   const hasBots = players.some((p) => p.state === SlotState.Bot);
 
@@ -151,7 +155,7 @@ export function Room({ room }: { room: RoomInfo }) {
                 <SlotRow key={slot.index} slot={slot} room={room} map={map} mine={slot.index === mySlot?.index} isHost={isHost} />
               ))}
             </div>
-            {isHost && <QuickBots room={room} />}
+            {isHost && !resume && <QuickBots room={room} />}
           </section>
           <section className="card grow stack" style={{ padding: '16px 20px', gap: 8 }}>
             <span className="label" style={{ fontSize: 16 }}>{t('Room.Chat')}</span>
@@ -163,7 +167,7 @@ export function Room({ room }: { room: RoomInfo }) {
         <div className="stack" style={{ gap: 16, minHeight: 0 }}>
           <section className="card stack" style={{ padding: 18, gap: 12 }}>
             <MapPreview map={map} maxPlayers={room.maxPlayers} slots={room.slots} height={280} onPick={pickStart} onClear={clearStart} canPick={canPick} roomGame={game} />
-            {isHost ? <MapChoice room={room} /> : (
+            {isHost && !resume ? <MapChoice room={room} /> : (
               <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
                 <span className="h3 ellipsis" style={{ fontSize: 22 }}>{room.mapName}</span>
                 <span className="muted" style={{ fontSize: 15 }}>{f('Room.UpTo', room.maxPlayers)}</span>
@@ -172,7 +176,7 @@ export function Room({ room }: { room: RoomInfo }) {
             {download.status && !download.busy && <span className="muted" style={{ fontSize: 14 }}>{download.status}</span>}
             {download.failed && <button className="btn secondary" style={{ alignSelf: 'flex-start' }} onClick={download.retry}>{t('Room.MapRetry')}</button>}
           </section>
-          <RoomSettingsCard room={room} isHost={isHost} hasBots={hasBots} />
+          <RoomSettingsCard room={room} isHost={isHost && !resume} hasBots={hasBots} />
           <span className="grow" />
           <div className="stack" style={{ gap: 10 }}>
             {mySlot?.problem && <span className="settings-note" style={{ color: 'var(--bad)', fontSize: 14 }}>{f('Room.CannotPlay', problemText(mySlot.problem))}</span>}
@@ -286,7 +290,8 @@ function LockIcon() {
 function SlotRow({ slot, room, map, mine, isHost }: { slot: SlotInfo; room: RoomInfo; map: MapInfo | null; mine: boolean; isHost: boolean }) {
   const bot = slot.state === SlotState.Bot;
   const player = slot.state === SlotState.Player;
-  const can = slotControls(slot, map, mine, isHost);
+  const resume = !!room.resume;
+  const can = slotControls(slot, map, mine && !resume, isHost && !resume);
   const change = (c: SlotChange) => void lobby.run(() => (bot ? lobby.changeBot(slot.index, c) : lobby.changeSlot(c)));
   const taken = useMemo(() => new Set(room.slots.filter((s) => isTaken(s) && s.index !== slot.index && s.color >= 0).map((s) => s.color)), [room.slots, slot.index]);
   const game = room.game ? gameOf(room.game) : null;
@@ -318,7 +323,10 @@ function SlotRow({ slot, room, map, mine, isHost }: { slot: SlotInfo; room: Room
         {(slot.roundTripMs ?? -1) >= 0 && <span className="faint" style={{ fontSize: 13 }} title={t('Room.RoundTripTip')}>{f('MatchPlayers.Ping', slot.roundTripMs ?? 0)}</span>}
       </>
     );
-  } else if (isHost && slot.state === SlotState.Open) {
+  } else if (resume && slot.state === SlotState.Open && slot.login) {
+    // The place of a person of the saved game who is not in the room yet.
+    name = <span className="semibold ellipsis" style={{ opacity: 0.45 }}>{slot.login}</span>;
+  } else if (isHost && slot.state === SlotState.Open && !resume) {
     name = <button className="btn secondary" style={{ height: 36, padding: '0 14px' }} title={t('Room.AddBotTip')} onClick={() => void lobby.run(() => lobby.setBot(slot.index, BotDifficulty.Hard))}>{t('Room.AddBot')}</button>;
   } else {
     name = <span className="semibold" style={{ opacity: 0.45 }}>{slot.state === SlotState.Closed ? t('Room.Closed') : t('Room.Open')}</span>;
@@ -412,6 +420,7 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
             <label className={'check' + (s.allowSpectators ? '' : ' disabled')}>
               <input type="checkbox" checked={s.spectatorDelay} disabled={!s.allowSpectators} onChange={(e) => set({ spectatorDelay: e.target.checked })} />{t('Room.SpectatorDelayShort')}
             </label>
+            <label className="check"><input type="checkbox" checked={!!s.quickEnd} onChange={(e) => set({ quickEnd: e.target.checked })} />{t('Games.QuickEnd')}</label>
           </div>
           {offLadder && ladder && <span className="settings-note">{f('Games.RatedLadderOnly', ladder.name)}</span>}
         </div>
@@ -421,6 +430,7 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
           <div className="setting-row"><span className="muted">{t('Room.Vision')}</span><span>{visionText(s.vision)}</span></div>
           <div className="setting-row"><span className="muted">{t('Room.Superweapons')}</span><span>{s.limitSuperweapons ? t('Common.Limited') : t('Common.Unlimited')}</span></div>
           <div className="setting-row"><span className="muted">{t('Room.Spectators')}</span><span>{spectatorsText(s)}</span></div>
+          <div className="setting-row"><span className="muted">{t('Games.QuickEnd')}</span><span>{s.quickEnd ? t('Room.RatedYes') : t('Room.RatedNo')}</span></div>
           <div className="setting-row"><span className="muted">{t('Room.Rated')}</span>
             <span className="ellipsis" style={{ minWidth: 0 }}>{offLadder && ladder ? f('Games.RatedLadderOnly', ladder.name) : hasBots ? t('Room.RatedBots') : s.rated ? t('Room.RatedYes') : t('Room.RatedNo')}</span>
           </div>

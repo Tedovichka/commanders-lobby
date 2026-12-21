@@ -21,10 +21,12 @@ import { ExitButton } from './Exit';
 import { Mark } from './Logo';
 import { Mods } from './Mods';
 import { BraveHelpDialog, WatchCard } from './ModGet';
+import { Replays } from './Replays';
 import { Results, ResultsWait } from './Results';
 import { Room } from './Room';
+import { Saves } from './Saves';
 
-type Page = 'games' | 'mods' | 'home' | 'settings';
+type Page = 'games' | 'saves' | 'mods' | 'replays' | 'home' | 'settings';
 
 /** The size of the window in pixels of the screen, in even numbers, at least 800x600 and at most 8192 on a side. */
 function windowResolution(ratio: number) {
@@ -91,6 +93,12 @@ export function Shell() {
   useEffect(() => {
     if (view.myRoom)
       void siteVersion.check();
+  }, [view.myRoom?.id]);
+
+  // A room shows on the games page only: one made elsewhere (RESUME of the saves page) takes the player there.
+  useEffect(() => {
+    if (view.myRoom && page !== 'games')
+      setPage('games');
   }, [view.myRoom?.id]);
 
   // The screen of the start goes once the match shows, or when it ends or fails before.
@@ -272,7 +280,9 @@ export function Shell() {
           : resultComing ? <ResultsWait awaited={view.awaitingResult!} />
           : inRoom ? <Room room={view.myRoom!} />
             : page === 'games' ? <Games intent={intent} onIntentTaken={() => setIntent(null)} onAbout={(game) => { setModPicked(game); go('mods'); }} />
+              : page === 'saves' ? <Saves />
               : page === 'mods' ? <Mods picked={modPicked} onPlay={(game, create) => { setIntent({ game, create }); go('games'); }} />
+              : page === 'replays' ? <Replays />
               : page === 'settings' ? <Settings settings={match.settings} onApply={(settings) => frontend.applySettings(settings)} onBack={() => go('games')} />
                 : <Home />}
       </main>
@@ -307,7 +317,9 @@ function TopBar({ page, go }: { page: Page; go: (page: Page) => void }) {
       </div>
       <nav data-pad-tabs>
         <button className={'btn nav' + (page === 'games' ? ' active' : '')} onClick={() => go('games')}>{t('Nav.Games')}</button>
+        <button className={'btn nav' + (page === 'saves' ? ' active' : '')} onClick={() => go('saves')}>{t('Nav.Saves')}</button>
         <button className={'btn nav' + (page === 'mods' ? ' active' : '')} onClick={() => go('mods')}>{t('Nav.Mods')}</button>
+        <button className={'btn nav' + (page === 'replays' ? ' active' : '')} onClick={() => go('replays')}>{t('Nav.Replays')}</button>
         <button className={'btn nav' + (page === 'home' ? ' active' : '')} onClick={() => go('home')}>{t('Nav.Home')}</button>
         <button className={'btn nav' + (page === 'settings' ? ' active' : '')} onClick={() => go('settings')}>{t('Nav.Settings')}</button>
       </nav>

@@ -98,6 +98,29 @@ Game nodes
   a game starts at once and keeps less than 60 MB of its own. GAME_HOST=0 starts each game as a
   program of its own instead. The host writes into host.log in the folder of the games.
 
+Replays
+  Every game on a node writes its replay, server.cfg.rep in the folder of its game. When the node
+  lets the game go it sends the replay to the lobby, which keeps it in data/replays and lists it on
+  the REPLAYS tab of the site. The replays that games left on a node before its kit did so go to the
+  lobby with one run of the kit on the node, its key and the folders of its games:
+    lobby-server/Lobby.Server --upload-replays --lobby https://play.commanders-online.net \
+      --key-file data/node-key data/node-games*
+  It leaves out the folders without a replay or with an empty one and the games that still run, and
+  says what it did with each. The lobby keeps the better of two replays of a game, the complete one
+  or else the larger, so a second run changes nothing.
+  WATCH on the REPLAYS tab has a game server play a replay for its spectator, as a game without
+  players: a node of the build that played it fetches the replay and its notes (server.cfg.rep.notes,
+  which game servers write beside their replays from this kit on) and plays it once the spectator
+  watches. A node that runs from releases/<kit> plays the replays of the builds of the releases beside it
+  on their own game servers; node-release.sh gc keeps the releases of the builds that the lobby's
+  replays need (GET /node/replay-builds): by default those of every kept replay, or of the replays of the
+  last Lobby__Replays__WatchDays days only. The replays outside that window, those without notes and
+  those whose build no node has download only. Node__PlaysReplays=false keeps a node out of it; Lobby__Replays__MaxPlaybacks (4) bounds
+  the playbacks at once.
+  REPLAY_HIDDEN_LOGINS, a regular expression of logins (the whole login, case ignored), leaves out the
+  replays of test games: a replay whose people all match it is neither kept, from a node or from
+  --upload-replays, nor listed. install-service.sh puts it into the service.
+
 The name of the server: Cloudflare
   The client connects to https://play.commanders-online.net, and the games of the players go
   through the lobby too, over the same address: nothing but the lobby needs to be reached from the

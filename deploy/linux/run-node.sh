@@ -98,5 +98,8 @@ export Lobby__GameServer__MatchesDirectory="$GAMES"
 # A file drain there has the node take no new game and keep its games until they end (a deploy makes it for the color
 # it replaced, and removes it before it starts a color); a color then stops once it has had none for DRAIN_EXIT_MINUTES.
 export Node__DrainFile="$GAMES/drain"
+# A node that runs from releases/<kit> (node-release.sh) plays the replays of the builds of the releases beside it on their
+# own game servers, which node-release.sh gc keeps while the lobby's replays need them.
+[ "$(basename "$(dirname "$HERE")")" = releases ] && export Node__ReleasesDirectory="$(dirname "$HERE")"
 echo "Game node ${Node__Name:-$(hostname)} for $Node__LobbyUrl, game servers in $GAME_DIR, games in $GAMES"
 exec "$HERE/lobby-server/Lobby.Server" --node --contentRoot "$HERE/lobby-server"

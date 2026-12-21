@@ -326,6 +326,33 @@ public sealed class LobbyHub : Hub<ILobbyClient>
         return room;
     });
 
+    /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The saved games of the matches the player played (SavedGames).</summary>
+    public Task<IReadOnlyList<SavedGameInfo>> GetSavedGames() => Guard(() => SavedGames.ListAsync(_db, Me, _matches.RunningMatches()));
+
+    /// <summary>A room of a saved game, with the player in his place of its match: the others of the match join it.</summary>
+    public Task<RoomInfo> ResumeSavedGame(Guid savedGameId) => Guard(async () =>
+    {
+        RefuseWhileInMatch();
+        (SavedResume resume, MatchRecord match) = await SavedGames.ResumeOfAsync(_db, Me, savedGameId);
+        if (_matches.RunningMatches().Contains(match.Id))
+            throw new LobbyException("match_running", "The match of this save still runs: go back to it.");
+        GameEntry game = _games.ForRoom(string.IsNullOrEmpty(match.Game) ? null : match.Game);
+        GameMap map = _catalog.FindMap(match.MapId) ?? throw new LobbyException("unknown_map", "The map of this saved game is not here now.");
+        string region = _catalog.FindRegion(match.Region) is not null ? match.Region : _options.Regions.FirstOrDefault()?.Id ?? match.Region;
+        await LeaveRoomInternal();
+        RoomInfo room = _rooms.CreateResume(Me, MyLogin, match.Name, game, map, region, resume);
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group(room.Id));
+        await Clients.All.RoomsChanged(_rooms.List());
+        return room;
+    });
+
+    /// <summary>The player lets a saved game go: the lobby lists it no more.</summary>
+    public Task<bool> DeleteSavedGame(Guid savedGameId) => Guard(async () =>
+    {
+        await SavedGames.DeleteAsync(_db, Me, savedGameId);
+        return true;
+    });
+
     public Task<RoomInfo> JoinRoom(Guid roomId, string? password) => Guard(async () =>
     {
         RefuseWhileInMatch();
@@ -463,6 +490,13 @@ public sealed class LobbyHub : Hub<ILobbyClient>
     {
         RefuseUnlessActive();
         return Task.FromResult(_matches.Spectate(Me, MyLogin, matchId));
+    });
+
+    /// <summary>WATCH of a replay: a game server plays it for this person, who gets the ticket of its spectator.</summary>
+    public Task<GameTicket> WatchReplay(Guid replayId) => Guard(async () =>
+    {
+        RefuseUnlessActive();
+        return await _matches.WatchReplayAsync(Me, MyLogin, replayId);
     });
 
     public Task<IReadOnlyList<MatchPlayerStatus>> GetMatchPlayers(Guid matchId) => Guard(() => Task.FromResult(_matches.Players(matchId)));

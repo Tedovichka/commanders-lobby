@@ -52,7 +52,7 @@ const NEW_ROOM_KEY = 'commanders.newRoom';
  * The settings of the last room that the player made in this browser, which the next one starts with, and the map he
  * chose last in each game, which it offers before the one he played last.
  */
-interface KeptRoom { cash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean; maps: Record<string, string> }
+interface KeptRoom { cash: number; limitSuperweapons: boolean; allowSpectators: boolean; spectatorDelay: boolean; rated: boolean; quickEnd: boolean; maps: Record<string, string> }
 
 function keptRoom(): Partial<KeptRoom> {
   try {
@@ -282,6 +282,7 @@ function MatchRow({ match }: { match: MatchInfo }) {
 }
 
 function SelectedRoom({ room, onAbout, onClose }: { room: RoomInfo | null; onAbout: (game: string) => void; onClose: () => void }) {
+  const me = useLobby().me?.login;
   const [password, setPassword] = useState('');
   useEffect(() => setPassword(''), [room?.id]);
   useMods();
@@ -301,7 +302,9 @@ function SelectedRoom({ room, onAbout, onClose }: { room: RoomInfo | null; onAbo
   // A browser without File System Access gets no mods: the room of one cannot be joined from it.
   const unsupported = elsewhere || (download && modSupport() === 'no');
   const map = lobby.findMap(room.mapId);
-  const full = room.players >= room.maxPlayers;
+  // A room of a saved game takes only its own people, each into his place.
+  const notMine = !!room.resume && !room.slots.some((slot) => slot.state === SlotState.Open && slot.login === me);
+  const full = room.players >= room.maxPlayers || notMine;
   const s = room.settings;
   const players = room.slots.filter((slot) => slot.state === SlotState.Player);
   return (
@@ -410,6 +413,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
   const [limitSuperweapons, setLimitSuperweapons] = useState(kept.limitSuperweapons ?? false);
   const [allowSpectators, setAllowSpectators] = useState(kept.allowSpectators ?? true);
   const [spectatorDelay, setSpectatorDelay] = useState(kept.spectatorDelay ?? true);
+  const [quickEnd, setQuickEnd] = useState(kept.quickEnd ?? false);
   const map = maps.find((m) => m.id === mapId) ?? null;
 
   async function create(event: FormEvent) {
@@ -419,10 +423,10 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
       lobby.showNotice(t('Error.NoRegions'));
       return;
     }
-    keepRoom({ cash, limitSuperweapons, allowSpectators, spectatorDelay, rated, maps: { ...(kept.maps ?? {}), [game]: mapId } });
+    keepRoom({ cash, limitSuperweapons, allowSpectators, spectatorDelay, rated, quickEnd, maps: { ...(kept.maps ?? {}), [game]: mapId } });
     const make = () => lobby.createRoom({
       name: name.trim(), mapId, region, password: password || null,
-      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, vision, rated: rated && info.ladder && ratable({ startingCash: cash, vision }) },
+      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, vision, quickEnd, rated: rated && info.ladder && ratable({ startingCash: cash, vision }) },
       preset: RoomPreset.None,
       game: view.games.length ? game : null,
     });
@@ -432,7 +436,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
     }
     const room = await lobby.run(() => lobby.createRoom({
       name: name.trim(), mapId, region, password: password || null,
-      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, vision, rated: rated && info.ladder && ratable({ startingCash: cash, vision }) },
+      settings: { startingCash: cash, limitSuperweapons, allowSpectators, spectatorDelay, vision, quickEnd, rated: rated && info.ladder && ratable({ startingCash: cash, vision }) },
       preset: RoomPreset.None,
       game: view.games.length ? game : null,
     }));
@@ -483,6 +487,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
         <label className={'check' + (allowSpectators ? '' : ' disabled')} style={{ marginInlineStart: 24 }}>
           <input type="checkbox" checked={spectatorDelay} disabled={!allowSpectators} onChange={(e) => setSpectatorDelay(e.target.checked)} />{t('Games.SpectatorDelay')}
         </label>
+        <label className="check"><input type="checkbox" checked={quickEnd} onChange={(e) => setQuickEnd(e.target.checked)} />{t('Games.QuickEnd')}</label>
         <div className="stack" style={{ gap: 8 }}>
           <span className="label">{t('Games.PasswordOptional')}</span>
           <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={64} />

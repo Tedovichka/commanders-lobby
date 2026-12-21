@@ -247,6 +247,27 @@ button, input, select { font: inherit; color: inherit; }
 /* The way back of a card that covers its list: on a phone only (the phones' rules at the end). */
 .sheet-back { display: none; }
 
+/* Replays: the list, whose headers sort it */
+.replays { position: absolute; inset: 28px; display: flex; flex-direction: column; gap: 16px; }
+.cols-replays { display: grid; grid-template-columns: 190px 150px minmax(0, 1fr) minmax(0, 1.6fr) 110px 220px; column-gap: 14px; align-items: center; }
+.list-wide.replays-wide { min-width: 900px; }
+.sort-head { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; letter-spacing: inherit; text-align: start; cursor: pointer; justify-self: start; }
+.sort-head:hover, .sort-head.on { color: var(--text); }
+.sort-head:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+.replay-date, .replay-length { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 5px; vertical-align: 1px; }
+.replay-actions { justify-self: end; display: flex; gap: 8px; align-items: center; }
+.replay-download { text-decoration: none; }
+.replays-more { display: flex; justify-content: center; padding: 14px; }
+
+/* Saves: the list beside the save chosen, as PLAY */
+.cols-saves { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr) 80px 170px minmax(0, 1.4fr) 110px; column-gap: 12px; align-items: center; }
+.list-wide.saves-wide { min-width: 1000px; }
+.save-clock, .save-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.save-player { display: grid; grid-template-columns: 9px minmax(0, 1fr) minmax(0, 1fr) 70px auto; column-gap: 10px; align-items: center; }
+.save-player > .replay-swatch { margin: 0; }
+
 /* The room */
 .room { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .room-head { height: 88px; flex: none; background: var(--bar); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 24px; padding: 0 28px; }
@@ -618,7 +639,15 @@ html.compact .cols-rooms { grid-template-columns: 18px minmax(0, 1fr) 100px 52px
 html.compact .cols-rooms > :nth-child(3), html.compact .cols-rooms > :nth-child(5) { display: none; }
 /* Mods: no authors and no version, which the panel of the mod shows. */
 html.compact .cols-mods { grid-template-columns: 44px minmax(0, 1fr) 64px 44px auto; column-gap: 10px; }
+/* Replays: the page's whole width, the columns narrower. */
+html.compact .replays { inset: 0; padding: 8px; gap: 8px; }
+html.compact .list-wide.replays-wide { min-width: 0; }
+html.compact .cols-replays { grid-template-columns: 130px 110px minmax(0, 1fr) minmax(0, 1.4fr) 70px auto; column-gap: 10px; }
 html.compact .cols-mods > :nth-child(3), html.compact .cols-mods > :nth-child(4) { display: none; }
+/* Saves: no map and no players, which the card of the save shows. */
+html.compact .list-wide.saves-wide { min-width: 0; }
+html.compact .cols-saves { grid-template-columns: minmax(0, 1fr) 100px 60px 130px auto; column-gap: 8px; }
+html.compact .cols-saves > :nth-child(3), html.compact .cols-saves > :nth-child(6) { display: none; }
 html.compact .chat-card { grid-template-columns: 170px minmax(0, 1fr); }
 html.compact .channels { padding: 8px 6px; }
 html.compact .chat-main { padding: 12px; gap: 10px; }
@@ -761,6 +790,31 @@ html.compact .login .column { gap: 20px; }
   html.compact .games .toolbar .check { order: 4; }
   html.compact .toolbar .game-picker-button > .label { display: none; }
 
+  /* REPLAYS: a replay on three lines beside its buttons; the headers that sort stay, as a row of buttons. */
+  html.compact .cols-replays.list-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "date length dl" "map game dl" "players players dl";
+    row-gap: 4px; column-gap: 10px; }
+  html.compact .cols-replays.list-row > .replay-date { grid-area: date; }
+  html.compact .cols-replays.list-row > .replay-length { grid-area: length; justify-self: end; }
+  html.compact .cols-replays.list-row > .replay-map { grid-area: map; }
+  html.compact .cols-replays.list-row > .game-tag { grid-area: game; justify-self: end; }
+  html.compact .cols-replays.list-row > .replay-players { grid-area: players; }
+  html.compact .cols-replays.list-row > .replay-actions { grid-area: dl; flex-direction: column; align-items: stretch; }
+  html.compact .cols-replays.list-head { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  html.compact .cols-replays.list-head > span { display: none; }
+  html.compact .sort-head { min-height: 44px; }
+
+  /* SAVES: a save on four lines, its players across the third. */
+  html.compact .cols-saves.list-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name clock" "map game" "players players" "date kind";
+    row-gap: 4px; column-gap: 10px; }
+  html.compact .cols-saves.list-row > * { display: block; }
+  html.compact .cols-saves.list-row > .save-name { grid-area: name; }
+  html.compact .cols-saves.list-row > .save-clock { grid-area: clock; justify-self: end; }
+  html.compact .cols-saves.list-row > .save-map { grid-area: map; }
+  html.compact .cols-saves.list-row > .game-tag { grid-area: game; justify-self: end; }
+  html.compact .cols-saves.list-row > .save-players { grid-area: players; }
+  html.compact .cols-saves.list-row > .save-date { grid-area: date; font-size: 14px; }
+  html.compact .cols-saves.list-row > .save-kind { grid-area: kind; justify-self: end; font-size: 14px; }
+
   /* The room: the slots in two lines each and no list that scrolls in the page. */
   html.compact .slot-list { max-height: none !important; overflow: visible; }
   html.compact .list-head.cols-slots { display: none; }
@@ -855,7 +909,9 @@ html.compact .login .column { gap: 20px; }
   html.compact .topbar .right .stack { min-width: 0; }
   html.compact .topbar .right .stack .semibold { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html.compact .topbar nav { grid-column: 1 / -1; grid-row: 2; height: 44px; margin: 0 -8px; border-top: 1px solid var(--soft-line); }
-  html.compact .btn.nav { flex: 1 1 auto; min-width: 0; padding: 0 6px; letter-spacing: 1px; }
+  html.compact .btn.nav { flex: 1 0 auto; padding: 0 6px; letter-spacing: 1px; }
+  html.compact .topbar nav { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  html.compact .topbar nav::-webkit-scrollbar { display: none; }
   html.compact .banner-rejoin > .grow { flex: 1 1 100%; }
   html.compact .banner-note.row > .grow { flex: 1 1 100%; }
 

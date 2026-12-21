@@ -9,13 +9,13 @@ import { fake } from './harness.mjs';
 fake('engine.ts', new URL('./fakes/engine.mjs', import.meta.url));
 fake('lobby.ts', new URL('./fakes/lobby.mjs', import.meta.url));
 fake('siteVersion.ts', new URL('./fakes/siteVersion.mjs', import.meta.url));
-const { Frontend, GamePage } = await import('../src/frontend.ts');
+const { Frontend, GamePage, isPaused } = await import('../src/frontend.ts');
 const { engine, sent } = await import('./fakes/engine.mjs');
 const { chats, awaited, lobby: fakeLobby } = await import('./fakes/lobby.mjs');
 const { siteVersion } = await import('./fakes/siteVersion.mjs');
 
 // The messages of the protocol (LobbyFrontend.h of the game).
-const ToGameOverlay = 5, ToGameSettings = 6, ToGameSurrender = 7, ToGameChat = 8;
+const ToGameOverlay = 5, ToGameSettings = 6, ToGameSurrender = 7, ToGameChat = 8, ToGameVote = 9;
 const ToLobbyMatchEnded = 7, ToLobbyShowPage = 9, ToLobbySettings = 10, ToLobbyChat = 13;
 
 const MATCH_1 = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -303,4 +303,34 @@ test('A solo pause comes with solo=1, others without', () => {
   frontend.receive(ToLobbyWaiting, encode('vote=1\npaused=0\t59\t0\t2\t0\tPlayer\n'));
   assert.equal(frontend.get().waiting?.solo, false);
   assert.equal(frontend.get().waiting?.paused?.secondsLeft, 59);
+});
+
+// TheSuperHackers @feature tedovichka 21/12/2026 SAVE GAME of the menu asks the game server for a save: the vote 4 (VOTE_SAVE of
+// the engine), about no player.
+test('a save goes to the game as the vote of a save', () => {
+  frontend.vote('save');
+  frontend.vote('pause');
+  const votes = sent.filter((m) => m.kind === ToGameVote).map((m) => [...m.payload]);
+  assert.deepEqual(votes, [[4, 255], [2, 255]]);
+});
+
+// Save and exit: the vote 5 (VOTE_SAVE_EXIT of the engine), about no player; the game sends the request as a saveexit= line,
+// alone or with a pause, and the match goes on while it lasts.
+test('save and exit goes to the game as its vote, and its request comes as saveexit=', () => {
+  const ToLobbyWaiting = 12;
+  frontend.vote('saveExit');
+  const votes = sent.filter((m) => m.kind === ToGameVote).map((m) => [...m.payload]);
+  assert.deepEqual(votes.at(-1), [5, 255]);
+  frontend.matchStarting(ticket(MATCH_1));
+  frontend.engineMatchStarted({ matchId: MATCH_1 });
+  frontend.receive(ToLobbyWaiting, encode('vote=1\nsaveexit=1\t29\t1\t2\t0\tGuest\n'));
+  const waiting = frontend.get().waiting;
+  assert.equal(waiting?.saveExit?.name, 'Guest');
+  assert.equal(waiting?.saveExit?.votes, 1);
+  assert.equal(waiting?.saveExit?.needed, 2);
+  assert.equal(waiting?.saveExit?.mine, false);
+  assert.equal(waiting?.request, null);
+  assert.equal(isPaused(waiting ?? null), false);
+  frontend.receive(ToLobbyWaiting, encode('vote=1\n'));
+  assert.equal(frontend.get().waiting, null);
 });
