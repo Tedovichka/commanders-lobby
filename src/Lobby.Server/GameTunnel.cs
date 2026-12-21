@@ -44,7 +44,7 @@ public sealed class GameTunnel
         }
         if (target.Node is string node)
         {
-            await ToNodeAsync(matchId, node, target.Heard, context);
+            await ToNodeAsync(matchId, node, context);
             return;
         }
 
@@ -56,7 +56,7 @@ public sealed class GameTunnel
         _log.LogInformation("Tunnel of game {Match} to UDP port {Port} closed", matchId, target.Port);
     }
 
-    private async Task ToNodeAsync(Guid matchId, string node, Action? heard, HttpContext context)
+    private async Task ToNodeAsync(Guid matchId, string node, HttpContext context)
     {
         // The node first: a player whose node does not answer hears so before the WebSocket opens.
         await using NodeTunnel? tunnel = await _nodes.OpenTunnelAsync(node, matchId, context.RequestAborted);
@@ -67,16 +67,13 @@ public sealed class GameTunnel
         }
         using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
         _log.LogInformation("Tunnel of game {Match} to node {Node} opened", matchId, node);
-        // Each datagram from the node tells the lobby that the game server plays: a node whose link to the lobby broke
-        // keeps its game while its tunnels carry it (NodeTunnelGraceSeconds).
-        await Datagrams.BridgeAsync(socket, tunnel.Socket, context.RequestAborted, fromSecond: heard);
+        await Datagrams.BridgeAsync(socket, tunnel.Socket, context.RequestAborted);
         _log.LogInformation("Tunnel of game {Match} to node {Node} closed", matchId, node);
     }
 }
 
-/// <summary>Where the tunnel of a player goes: a UDP port of this machine, or the game node that runs the game. Heard is
-/// called for each datagram that comes from the node.</summary>
-public sealed record TunnelTarget(int Port, string? Node = null, Action? Heard = null);
+/// <summary>Where the tunnel of a player goes: a UDP port of this machine, or the game node that runs the game.</summary>
+public sealed record TunnelTarget(int Port, string? Node = null);
 
 /// <summary>Datagrams of the game as messages of WebSockets, to a UDP port or to another WebSocket.</summary>
 public static class Datagrams
@@ -88,10 +85,9 @@ public static class Datagrams
     public static Task BridgeAsync(WebSocket socket, UdpClient udp, CancellationToken stop) =>
         RunBothAsync(socket, null, token => ToUdpAsync(socket, udp, token), token => FromUdpAsync(udp, socket, token), stop);
 
-    /// <summary>Carries the messages of two WebSockets to each other, until one of them ends. fromSecond is called for
-    /// each message of the second one.</summary>
-    public static Task BridgeAsync(WebSocket first, WebSocket second, CancellationToken stop, Action? fromSecond = null) =>
-        RunBothAsync(first, second, token => CopyAsync(first, second, null, token), token => CopyAsync(second, first, fromSecond, token), stop);
+    /// <summary>Carries the messages of two WebSockets to each other, until one of them ends.</summary>
+    public static Task BridgeAsync(WebSocket first, WebSocket second, CancellationToken stop) =>
+        RunBothAsync(first, second, token => CopyAsync(first, second, token), token => CopyAsync(second, first, token), stop);
 
     private static async Task RunBothAsync(WebSocket socket, WebSocket? other, Func<CancellationToken, Task> one, Func<CancellationToken, Task> two,
         CancellationToken stop)
@@ -185,14 +181,11 @@ public static class Datagrams
         }
     }
 
-    private static async Task CopyAsync(WebSocket from, WebSocket to, Action? heard, CancellationToken stop)
+    private static async Task CopyAsync(WebSocket from, WebSocket to, CancellationToken stop)
     {
         var buffer = new byte[MaxDatagram];
         int length;
         while ((length = await ReceiveAsync(from, buffer, stop)) >= 0)
-        {
-            heard?.Invoke();
             await to.SendAsync(buffer.AsMemory(0, length), WebSocketMessageType.Binary, endOfMessage: true, stop);
-        }
     }
 }

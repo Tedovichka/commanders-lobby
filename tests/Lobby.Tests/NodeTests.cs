@@ -605,8 +605,7 @@ public sealed class LocalGamesTests : IClassFixture<OneGameLobbyFactory>
     }
 }
 
-/// <summary>A lobby of nodes that gives a node that went away 2 s to come back with its games.</summary>
-/// <summary>A lobby of nodes on a clock that its tests move ahead, past the grace of a node that went away (7 s).</summary>
+/// <summary>A lobby of nodes on a clock that its tests move ahead, past the grace of a node that went away (180 s).</summary>
 public sealed class GoneNodeLobbyFactory : LobbyFactory
 {
     public MovableClock Clock { get; } = new();
@@ -667,11 +666,87 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         return (hub, matchId, await Wait.ForAsync(ticket), ended);
     }
 
-    // hot-restart: a node that stops to start again, as for a deploy, says so (NodeMethods.Restarting): its game waits for it
-    // NodeRestartGraceSeconds (60 s) once it is gone, past the grace of a node that went away (7 s) and the silence of a game
-    // (30 s), and goes on when it is back with it. Gone again without a word, it has the usual grace.
+    /// <summary>The clock moves on by steps shorter than the silence of a game (30 s), the node reporting its game after each.</summary>
+    private async Task PlayOnAsync(HubConnection node, Guid matchId, TimeSpan span)
+    {
+        for (TimeSpan moved = TimeSpan.Zero; moved < span; moved += TimeSpan.FromSeconds(20))
+        {
+            _factory.Clock.Advance(TimeSpan.FromSeconds(20));
+            await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
+        }
+    }
+
+    /// <summary>Waits until the lobby took the node out of its registry: from then on the node is away.</summary>
+    private async Task GoneAsync(string name)
+    {
+        NodeRegistry registry = _factory.Services.GetRequiredService<NodeRegistry>();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (registry.All().Any(n => n.Name == name))
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10), "the lobby still holds the node");
+            await Task.Delay(50);
+        }
+    }
+
+    /// <summary>A node in memory that also opens the tunnels the lobby asks for: the node's ends of them come out of Tunnels.</summary>
+    private async Task<(HubConnection Hub, Channel<WebSocket> Tunnels)> TunnelNodeAsync(string name)
+    {
+        var connector = new TestNodeConnector(_factory);
+        HubConnection node = connector.Hub(new Uri(_factory.Server.BaseAddress, NodeRoutes.Hub), NodeLobbyFactory.Key);
+        node.On<NodeGame, string?>(NodeMethods.StartGame, _ => Task.FromResult<string?>(null));
+        Channel<WebSocket> tunnels = Channel.CreateUnbounded<WebSocket>();
+        node.On<Guid, Guid>(NodeMethods.OpenTunnel, async (tunnelId, _) => await tunnels.Writer.WriteAsync(await connector.ConnectAsync(
+            new Uri(_factory.Server.BaseAddress, NodeRoutes.TunnelUrl(tunnelId)), new Dictionary<string, string> { [NodeRoutes.KeyHeader] = NodeLobbyFactory.Key },
+            CancellationToken.None)));
+        await node.StartAsync();
+        NodeWelcome welcome = await node.InvokeAsync<NodeWelcome>(NodeMethods.Hello, new NodeHello(name, "", 1, NodeLobbyFactory.Build, Array.Empty<Guid>()));
+        Assert.Null(welcome.Refused);
+        return (node, tunnels);
+    }
+
+    /// <summary>A datagram of the game server, from the node through the lobby to the player.</summary>
+    private static async Task FromNodeAsync(WebSocket node, WebSocket player)
+    {
+        await node.SendAsync(new byte[] { 7, 7, 7 }, WebSocketMessageType.Binary, endOfMessage: true, CancellationToken.None);
+        WebSocketReceiveResult got = await player.ReceiveAsync(new byte[16], CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(3, got.Count);
+    }
+
+    // node-link (2026-12-20): the link of a node to the lobby broke while its game server played on and the tunnel of its
+    // player, a WebSocket of its own, still carried the game. The tunnel stays open and carries it while the game waits for
+    // the node.
     [Fact]
-    public async Task ANodeThatSaysItRestartsKeepsItsGamesForTheGraceOfARestart()
+    public async Task TheTunnelsOfAGameCarryItWhileItWaitsForItsNode()
+    {
+        var (node, tunnels) = await TunnelNodeAsync("link");
+        var (hub, matchId, ticket, ended) = await MatchAsync("LinkHost", "Link");
+        await using HubConnection disposeHost = hub;
+        await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
+        using WebSocket player = await _factory.Server.CreateWebSocketClient()
+            .ConnectAsync(new Uri(_factory.Server.BaseAddress, LobbyRoutes.GameTunnelUrl(ticket.MatchId, ticket.Token)), CancellationToken.None);
+        using WebSocket nodeEnd = await tunnels.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await FromNodeAsync(nodeEnd, player);
+
+        await node.DisposeAsync();
+        await GoneAsync("link");
+        _factory.Clock.Advance(TimeSpan.FromSeconds(30));
+        await Task.Delay(Poll);
+        Assert.False(ended.Task.IsCompleted);
+        await FromNodeAsync(nodeEnd, player);
+        await player.SendAsync(new byte[] { 1, 2 }, WebSocketMessageType.Binary, endOfMessage: true, CancellationToken.None);
+        WebSocketReceiveResult got = await nodeEnd.ReceiveAsync(new byte[16], CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, got.Count);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(151));
+        MatchResult result = await Wait.ForAsync(ended, 5);
+        Assert.Equal(MatchState.Abandoned, result.State);
+        Assert.True(result.ServerFailed);
+    }
+
+    // hot-restart: a node that stops to start again, as for a deploy, says so (NodeMethods.Restarting): its game waits for it
+    // NodeGraceSeconds (180 s) once it is gone, past the silence of a game (30 s), and goes on when it is back with it.
+    [Fact]
+    public async Task ANodeThatSaysItRestartsKeepsItsGamesForTheGrace()
     {
         HubConnection node = await NodeAsync("restarting");
         var (hub, matchId, _, ended) = await MatchAsync("RestartHost", "Restart");
@@ -680,7 +755,7 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
 
         await node.InvokeAsync(NodeMethods.Restarting);
         await node.DisposeAsync();
-        _factory.Clock.Advance(TimeSpan.FromSeconds(50));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(175));
         await Task.Delay(Poll);
         Assert.False(ended.Task.IsCompleted);
         HubConnection back = await NodeAsync("restarting", matchId);
@@ -689,7 +764,7 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         Assert.False(ended.Task.IsCompleted);
 
         await back.DisposeAsync();
-        _factory.Clock.Advance(TimeSpan.FromSeconds(8));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(181));
         MatchResult result = await Wait.ForAsync(ended, 5);
         Assert.Equal(MatchState.Abandoned, result.State);
         Assert.True(result.ServerFailed);
@@ -725,8 +800,9 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         await before.DisposeAsync();
     }
 
-    // node-away: the game of a node that went away ends with NO RESULT once NodeGraceSeconds (7 s) are over, not before,
-    // and not at all when the node comes back with it in time. The clock moves past the grace, nothing waits it out.
+    // node-away: the game of a node that went away ends with NO RESULT once NodeGraceSeconds (180 s) are over, not before,
+    // and not at all when the node comes back with it in time: its game server played on, maybe with only the node's link to
+    // the lobby broken (2026-12-20, ended after 7 s then). The clock moves past the grace, nothing waits it out.
     [Fact]
     public async Task TheGamesOfANodeThatWentAwayEndAfterTheGraceUnlessItComesBackWithThem()
     {
@@ -741,127 +817,31 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         await Wait.ForAsync(ticket);
         await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
 
-        // Gone, and back with the game: past the grace it goes on.
+        // Gone for most of the grace, and back with the game: it goes on. Its last status is older than the silence of a
+        // game (30 s), and the polls before the node's next report take its return for it.
         await node.DisposeAsync();
+        await GoneAsync("brief");
+        _factory.Clock.Advance(TimeSpan.FromSeconds(175));
+        await Task.Delay(Poll);
+        Assert.False(ended.Task.IsCompleted);
         HubConnection back = await NodeAsync("brief", matchId);
-        await back.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
-        _factory.Clock.Advance(TimeSpan.FromSeconds(8));
+        await Task.Delay(Poll);
+        Assert.False(ended.Task.IsCompleted);
         await back.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
         await Task.Delay(Poll);
         Assert.False(ended.Task.IsCompleted);
 
-        // Gone for good: 5 s on (and the real time of a poll), it still waits for the node; at 8 s the game ends as its
+        // Gone for good: 175 s on (and the real time of a poll), it still waits for the node; at 181 s the game ends as its
         // server failed.
         await back.DisposeAsync();
-        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
+        await GoneAsync("brief");
+        _factory.Clock.Advance(TimeSpan.FromSeconds(175));
         await Task.Delay(Poll);
         Assert.False(ended.Task.IsCompleted);
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        _factory.Clock.Advance(TimeSpan.FromSeconds(6));
         MatchResult result = await Wait.ForAsync(ended, 5);
         Assert.InRange(clock.Elapsed.TotalSeconds, 0, Poll.TotalSeconds);
-        Assert.Equal(MatchState.Abandoned, result.State);
-        Assert.True(result.ServerFailed);
-    }
-
-    /// <summary>A node in memory that also opens the tunnels the lobby asks for: the node's ends of them come out of Tunnels.</summary>
-    private async Task<(HubConnection Hub, Channel<WebSocket> Tunnels)> TunnelNodeAsync(string name)
-    {
-        var connector = new TestNodeConnector(_factory);
-        HubConnection node = connector.Hub(new Uri(_factory.Server.BaseAddress, NodeRoutes.Hub), NodeLobbyFactory.Key);
-        node.On<NodeGame, string?>(NodeMethods.StartGame, _ => Task.FromResult<string?>(null));
-        Channel<WebSocket> tunnels = Channel.CreateUnbounded<WebSocket>();
-        node.On<Guid, Guid>(NodeMethods.OpenTunnel, async (tunnelId, _) => await tunnels.Writer.WriteAsync(await connector.ConnectAsync(
-            new Uri(_factory.Server.BaseAddress, NodeRoutes.TunnelUrl(tunnelId)), new Dictionary<string, string> { [NodeRoutes.KeyHeader] = NodeLobbyFactory.Key },
-            CancellationToken.None)));
-        await node.StartAsync();
-        NodeWelcome welcome = await node.InvokeAsync<NodeWelcome>(NodeMethods.Hello, new NodeHello(name, "", 1, NodeLobbyFactory.Build, Array.Empty<Guid>()));
-        Assert.Null(welcome.Refused);
-        return (node, tunnels);
-    }
-
-    /// <summary>The tunnel of the player of a match through the lobby, and the node's end of it.</summary>
-    private async Task<(WebSocket Player, WebSocket Node)> TunnelAsync(GameTicket ticket, Channel<WebSocket> tunnels)
-    {
-        WebSocket player = await _factory.Server.CreateWebSocketClient()
-            .ConnectAsync(new Uri(_factory.Server.BaseAddress, LobbyRoutes.GameTunnelUrl(ticket.MatchId, ticket.Token)), CancellationToken.None);
-        WebSocket node = await tunnels.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
-        return (player, node);
-    }
-
-    /// <summary>A datagram of the game server, from the node through the lobby to the player.</summary>
-    private static async Task FromNodeAsync(WebSocket node, WebSocket player)
-    {
-        await node.SendAsync(new byte[] { 7, 7, 7 }, WebSocketMessageType.Binary, endOfMessage: true, CancellationToken.None);
-        WebSocketReceiveResult got = await player.ReceiveAsync(new byte[16], CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.Equal(3, got.Count);
-    }
-
-    /// <summary>Waits until the lobby took the node out of its registry: from then on the node is away.</summary>
-    private async Task GoneAsync(string name)
-    {
-        NodeRegistry registry = _factory.Services.GetRequiredService<NodeRegistry>();
-        var waited = System.Diagnostics.Stopwatch.StartNew();
-        while (registry.All().Any(n => n.Name == name))
-        {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10), "the lobby still holds the node");
-            await Task.Delay(50);
-        }
-    }
-
-    // node-link: the link of a node to the lobby broke while its game server played on, and the lobby ended the game
-    // NodeGraceSeconds (7 s) later though its tunnel still carried it. While the tunnels of its players carry the game,
-    // it waits for the node; NodeGraceSeconds after the last datagram it ends as its server failed.
-    [Fact]
-    public async Task AGameWhoseTunnelsCarryItWaitsForItsNodeUntilTheyFallSilent()
-    {
-        var (node, tunnels) = await TunnelNodeAsync("link");
-        var (hub, matchId, ticket, ended) = await MatchAsync("LinkHost", "Link");
-        await using HubConnection disposeHost = hub;
-        await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
-        var (player, nodeEnd) = await TunnelAsync(ticket, tunnels);
-        using WebSocket disposePlayer = player;
-        using WebSocket disposeNodeEnd = nodeEnd;
-
-        // The node's link to the lobby breaks, its tunnel stays: past the grace of a node that went away, its datagrams
-        // keep the game.
-        await node.DisposeAsync();
-        await GoneAsync("link");
-        _factory.Clock.Advance(TimeSpan.FromSeconds(5));
-        await FromNodeAsync(nodeEnd, player);
-        _factory.Clock.Advance(TimeSpan.FromSeconds(4));
-        await Task.Delay(Poll);
-        Assert.False(ended.Task.IsCompleted);
-
-        // The datagrams stop: the game ends as its server failed.
-        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
-        MatchResult result = await Wait.ForAsync(ended, 5);
-        Assert.Equal(MatchState.Abandoned, result.State);
-        Assert.True(result.ServerFailed);
-    }
-
-    // node-link: a node that stays away while the tunnels carry its game has NodeTunnelGraceSeconds (180 s) to come back.
-    [Fact]
-    public async Task AGameWhoseTunnelsCarryItWaitsForItsNodeNoLongerThanTheGraceOfTheTunnels()
-    {
-        var (node, tunnels) = await TunnelNodeAsync("away");
-        var (hub, matchId, ticket, ended) = await MatchAsync("AwayHost", "Away");
-        await using HubConnection disposeHost = hub;
-        await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
-        var (player, nodeEnd) = await TunnelAsync(ticket, tunnels);
-        using WebSocket disposePlayer = player;
-        using WebSocket disposeNodeEnd = nodeEnd;
-
-        await node.DisposeAsync();
-        await GoneAsync("away");
-        _factory.Clock.Advance(TimeSpan.FromSeconds(175));
-        await FromNodeAsync(nodeEnd, player);
-        await Task.Delay(Poll);
-        Assert.False(ended.Task.IsCompleted);
-
-        _factory.Clock.Advance(TimeSpan.FromSeconds(6));
-        await FromNodeAsync(nodeEnd, player);
-        MatchResult result = await Wait.ForAsync(ended, 5);
         Assert.Equal(MatchState.Abandoned, result.State);
         Assert.True(result.ServerFailed);
     }
@@ -890,8 +870,7 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         await back.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
         matches.NodeGone("late");
 
-        _factory.Clock.Advance(TimeSpan.FromSeconds(8));
-        await back.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
+        await PlayOnAsync(back, matchId, TimeSpan.FromSeconds(200));
         await Task.Delay(Poll);
         Assert.False(ended.Task.IsCompleted);
         Assert.Contains((await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState)).Matches, m => m.Id == matchId);
@@ -924,8 +903,7 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         await back.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
         await old.DisposeAsync();
 
-        _factory.Clock.Advance(TimeSpan.FromSeconds(8));
-        await back.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
+        await PlayOnAsync(back, matchId, TimeSpan.FromSeconds(200));
         await Task.Delay(Poll);
         Assert.False(ended.Task.IsCompleted);
         Assert.Equal(back.ConnectionId, registry.ByName("again")?.ConnectionId);

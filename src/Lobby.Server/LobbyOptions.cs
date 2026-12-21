@@ -215,18 +215,11 @@ public sealed class GameServerOptions
     /// <summary>A game server writes its status every second. One that stopped this long ago hangs and is stopped.</summary>
     public int StatusTimeoutSeconds { get; set; } = 30;
 
-    /// <summary>A node that went away has this long to come back with its games; then they end as their servers failed.
-    /// Its reconnects come after 1, 3 and 6 s.</summary>
-    public int NodeGraceSeconds { get; set; } = 7;
-
-    /// <summary>A node that said it stops, to start again as on a deploy (NodeHub.Restarting), has this long to come back with
-    /// its games: its game servers play on meanwhile, and its players' tunnels reconnect once it is back.</summary>
-    public int NodeRestartGraceSeconds { get; set; } = 60;
-
-    /// <summary>A node that went away while the tunnels of its players still carry the datagrams of a game: only the node's
-    /// link to the lobby broke, and its game server plays on. The game waits for the node up to this long, as the game server
-    /// waits for a player who lost the connection, and ends NodeGraceSeconds after the last datagram once they stop.</summary>
-    public int NodeTunnelGraceSeconds { get; set; } = 180;
+    /// <summary>A node that went away has this long to come back with its games; then they end as their servers failed. Its
+    /// game servers outlive its process and play on while only its link to the lobby is broken, and they wait as long for a
+    /// player who lost the connection; its players' tunnels reconnect once it is back. A node that said it restarts, as on a
+    /// deploy (NodeHub.Restarting), gets the same.</summary>
+    public int NodeGraceSeconds { get; set; } = 180;
 
     /// <summary>For tests: each client gets a random round trip time in this range on the game server. 0 turns it off.</summary>
     public int FakeLatencyMinMs { get; set; }

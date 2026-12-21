@@ -51,7 +51,7 @@ public static class NodeMethods
     // The node calls these on the lobby.
     public const string Hello = "Hello";
     public const string ReportStatus = "ReportStatus";
-    /// <summary>The node stops, to start again as on a deploy: the lobby waits longer for it (NodeRestartGraceSeconds).
+    /// <summary>The node stops, to start again as on a deploy: the lobby waits for it as for any node that went away (NodeGraceSeconds).
     /// A lobby of before this has no such method; the node goes on without its answer.</summary>
     public const string Restarting = "Restarting";
     /// <summary>The node takes no new game, as the color of a node that a deploy replaced (its drain file, NodeOptions.DrainFile):
@@ -189,7 +189,7 @@ public sealed class NodeHub : Hub
         return new NodeWelcome(null, _matches.NodeConnected(hello.Name, hello.Games), _direct.Url, _direct.Hash, Draining: draining);
     }
 
-    /// <summary>The node stops to start again: its games wait for it longer than for a node that went away by accident.</summary>
+    /// <summary>The node stops to start again: its games wait for it NodeGraceSeconds, as for a node that went away by accident.</summary>
     public void Restarting()
     {
         if (_nodes.ByConnection(Context.ConnectionId) is NodeRegistry.Node node)
@@ -545,21 +545,6 @@ public sealed class NodeProcess : IGameServerProcess
     /// <summary>When its node went away, while it may come back; null while the node is there.</summary>
     public DateTime? NodeGoneAt { get; set; }
 
-    /// <summary>Its node said it stops to start again: it gets NodeRestartGraceSeconds to come back, not NodeGraceSeconds.</summary>
-    public bool Restarting { get; set; }
-
-    private long _tunnelHeardTicks;
-
-    /// <summary>When a datagram of its game server last came from the node through a tunnel of a player; MinValue for never.
-    /// The tunnels say so for each datagram, from their own threads.</summary>
-    public DateTime TunnelHeardAt
-    {
-        get => new(Interlocked.Read(ref _tunnelHeardTicks), DateTimeKind.Utc);
-        set => Interlocked.Exchange(ref _tunnelHeardTicks, value.Ticks);
-    }
-
-    /// <summary>The lobby said that the game waits for its node while its tunnels carry it: it says so once each time the node goes.</summary>
-    public bool KeptByTunnels { get; set; }
 
     public void Kill() => _ = _nodes.StopAsync(Node, MatchId);
 }

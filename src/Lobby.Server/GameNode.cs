@@ -366,7 +366,7 @@ public sealed class NodeAgent : BackgroundService
                 finally
                 {
                     // TheSuperHackers @feature tedovichka 10/11/2026 The node stops, as for a deploy: its game servers play on,
-                    // and the lobby waits for it to come back with them longer than for a node that went away (NodeRestartGraceSeconds).
+                    // and the lobby waits for it to come back with them (NodeGraceSeconds).
                     if (stop.IsCancellationRequested && connection.State == HubConnectionState.Connected)
                         await SayRestartingAsync(connection);
                 }
