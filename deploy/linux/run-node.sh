@@ -8,7 +8,10 @@
 # https://play.commanders-online.net by default; NODE_NAME the node in the lobby, the name of this
 # machine by default; MAX_GAMES the games at once, one for each processor but one by default;
 # NODE_REGION a region of the lobby whose games it takes first; COUNTRY the country of the node on
-# the site, an ISO code like DE, by default the one of its address. It finds the Zero Hour folder in
+# the site, an ISO code like DE, by default the one of its address; MAX_PLAYERS the people in its
+# games at once, no bound by default; NODE_PRIORITY a number, 0 by default: the lobby gives a new
+# game to the nodes of the highest one first while they have room, as a small node beside the lobby
+# before a larger one elsewhere. It finds the Zero Hour folder in
 # the Steam libraries by itself, or takes GAME_DIR. The folders of the games stay in
 # data/node-games (LOBBY_DATA). The game servers take UDP ports 8200 to 8299 of this machine, which
 # only the node talks to. install-service.sh --node runs it as a service of the user.
@@ -81,6 +84,8 @@ fi
 [ -z "$COLOR" ] && [ -n "${DRAIN_EXIT_MINUTES:-}" ] && export Node__DrainExitMinutes="$DRAIN_EXIT_MINUTES"
 [ -n "${NODE_NAME:-}" ] && export Node__Name="$NODE_NAME"
 [ -n "${MAX_GAMES:-}" ] && export Node__MaxGames="$MAX_GAMES"
+[ -n "${MAX_PLAYERS:-}" ] && export Node__MaxPlayers="$MAX_PLAYERS"
+[ -n "${NODE_PRIORITY:-}" ] && export Node__Priority="$NODE_PRIORITY"
 [ -n "${NODE_REGION:-}" ] && export Node__Region="$NODE_REGION"
 [ -n "${COUNTRY:-}" ] && export Node__Country="$COUNTRY"
 export Lobby__Build="$(kit_build "$HERE")"

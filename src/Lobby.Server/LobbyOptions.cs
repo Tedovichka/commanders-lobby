@@ -223,6 +223,11 @@ public sealed class GameServerOptions
     /// its games: its game servers play on meanwhile, and its players' tunnels reconnect once it is back.</summary>
     public int NodeRestartGraceSeconds { get; set; } = 60;
 
+    /// <summary>A node that went away while the tunnels of its players still carry the datagrams of a game: only the node's
+    /// link to the lobby broke, and its game server plays on. The game waits for the node up to this long, as the game server
+    /// waits for a player who lost the connection, and ends NodeGraceSeconds after the last datagram once they stop.</summary>
+    public int NodeTunnelGraceSeconds { get; set; } = 180;
+
     /// <summary>For tests: each client gets a random round trip time in this range on the game server. 0 turns it off.</summary>
     public int FakeLatencyMinMs { get; set; }
 

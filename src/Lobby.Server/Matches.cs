@@ -649,7 +649,7 @@ public sealed class MatchManager
             if (playerTokens.Any(p => InMatch(p.UserId)))
                 throw new LobbyException("player_in_match", "A player of the room is still in another match.");
             // A game node with the game if one has room, else a game server of this service that has it.
-            node = NodeChoices(region, room.Game.Id).FirstOrDefault();
+            node = NodeChoices(region, room.Game.Id, playerTokens.Count).FirstOrDefault();
             if (node is null)
             {
                 bool here = _options.GameServer.Local && _launcher.Has(room.Game.ServerData);
@@ -784,20 +784,28 @@ public sealed class MatchManager
             {
                 _log.LogWarning("Node {Node} did not start game {Match}: {Error}", node, match.Id, exception.Message);
                 lock (_lock)
-                    match.Node = NodeChoices(match.Region, match.Game).FirstOrDefault(n => !tried.Contains(n));
+                    match.Node = NodeChoices(match.Region, match.Game, match.Players.Count).FirstOrDefault(n => !tried.Contains(n));
             }
         }
         throw new InvalidOperationException("No node started the game.");
     }
 
-    /// <summary>The nodes that have the game and room for one more: those of the region first, then the least busy. Under the lock.</summary>
-    private List<string> NodeChoices(RegionOptions region, string game)
+    /// <summary>
+    /// The nodes that have the game and room for one more with its people: those of the region first, then those of the
+    /// highest priority, then the least busy. Under the lock.
+    /// </summary>
+    /// <param name="players">The people of the game, against the bound of a node (NodeRegistry.Node.MaxPlayers).</param>
+    private List<string> NodeChoices(RegionOptions region, string game, int players)
     {
         Dictionary<string, int> games = GamesOfNodes();
+        Dictionary<string, int> people = _active.Values.Where(m => m.Node is not null)
+            .GroupBy(m => m.Node!).ToDictionary(g => g.Key, g => g.Sum(m => m.Players.Count));
         // A node of another build only keeps the games it has (NodeRegistry.Add).
         return _nodes.All()
             .Where(n => n.Current && n.Carries(game, _games.Default.Id) && games.GetValueOrDefault(n.Name) < n.MaxGames)
+            .Where(n => n.MaxPlayers == 0 || people.GetValueOrDefault(n.Name) + players <= n.MaxPlayers)
             .OrderBy(n => n.Region == region.Id ? 0 : 1)
+            .ThenByDescending(n => n.Priority)
             .ThenBy(n => (double)games.GetValueOrDefault(n.Name) / n.MaxGames)
             .ThenBy(n => n.Name, StringComparer.Ordinal)
             .Select(n => n.Name)
@@ -923,6 +931,7 @@ public sealed class MatchManager
                 {
                     process.NodeGoneAt = null;
                     process.Restarting = false;
+                    process.KeptByTunnels = false;
                 }
                 else
                     process.HasExited = true;
@@ -934,7 +943,8 @@ public sealed class MatchManager
 
     /// <summary>
     /// A node went away. Its games end as their servers failed unless it comes back within NodeGraceSeconds and holds
-    /// them still (PollAsync): its reports, and so their status, stop with it, and their players get nothing more.
+    /// them still (PollAsync): its reports, and so their status, stop with it, and their players get nothing more. A game
+    /// whose tunnels still carry it waits longer (KeptByTunnels).
     /// </summary>
     public void NodeGone(string node)
     {
@@ -1135,7 +1145,9 @@ public sealed class MatchManager
             foreach (var player in match.Players)
             {
                 if (CryptographicOperations.FixedTimeEquals(given, Encoding.ASCII.GetBytes(player.Token.ToUpperInvariant())))
-                    return new TunnelTarget(match.Port, match.Node);
+                    return match.Process is NodeProcess process
+                        ? new TunnelTarget(match.Port, match.Node, () => process.TunnelHeardAt = Now)
+                        : new TunnelTarget(match.Port, match.Node);
             }
             return null;
         }
@@ -1425,6 +1437,26 @@ public sealed class MatchManager
             _relay.WatcherCount(match.Id) + (match.LastStatus?.Spectators ?? 0), match.StartedAt is DateTime started ? new DateTimeOffset(started, TimeSpan.Zero) : null, match.CanSpectate,
             match.Game);
 
+    /// <summary>
+    /// Whether the game of a node that went away, past its grace, waits on for the node: its game server plays on while the
+    /// tunnels of its players carry its datagrams, as when only the node's link to the lobby broke (a VPN of the node's
+    /// machine that took another way out, 2026-12-20). It waits up to NodeTunnelGraceSeconds after the node went, and ends
+    /// as its server failed NodeGraceSeconds after the last datagram once they stop.
+    /// </summary>
+    private bool KeptByTunnels(ActiveMatch match, NodeProcess remote, DateTime gone)
+    {
+        DateTime now = Now;
+        bool kept = now - remote.TunnelHeardAt <= TimeSpan.FromSeconds(_options.GameServer.NodeGraceSeconds)
+            && now - gone <= TimeSpan.FromSeconds(_options.GameServer.NodeTunnelGraceSeconds);
+        if (kept && !remote.KeptByTunnels)
+        {
+            remote.KeptByTunnels = true;
+            _log.LogInformation("The node of game {Match} went away {Seconds} seconds ago, but its tunnels carry the game: it waits for the node up to {Limit} seconds",
+                match.Id, (int)(now - gone).TotalSeconds, _options.GameServer.NodeTunnelGraceSeconds);
+        }
+        return kept;
+    }
+
     /// <summary>Reads every game's status file. Called once per second.</summary>
     public async Task PollAsync()
     {
@@ -1441,7 +1473,7 @@ public sealed class MatchManager
             // gets longer. While it is away within its grace, its games are only silent: their reports come with it.
             int grace = remote?.Restarting == true ? _options.GameServer.NodeRestartGraceSeconds : _options.GameServer.NodeGraceSeconds;
             bool nodeAway = remote?.NodeGoneAt is not null;
-            bool nodeGone = remote?.NodeGoneAt is DateTime gone && Now - gone > TimeSpan.FromSeconds(grace);
+            bool nodeGone = remote?.NodeGoneAt is DateTime gone && Now - gone > TimeSpan.FromSeconds(grace) && !KeptByTunnels(match, remote, gone);
             // Asked before the status is read, so that the last status of a server that ended is seen.
             bool exited = match.Process?.HasExited == true || nodeGone;
             GameStatus? status = remote is null ? GameStatus.TryRead(match.StatusPath) : remote.Status;
@@ -1491,7 +1523,8 @@ public sealed class MatchManager
             if (exited || silent)
             {
                 if (nodeGone)
-                    _log.LogWarning("The node of game {Match} went away and did not come back within {Seconds} seconds", match.Id, grace);
+                    _log.LogWarning("The node of game {Match} went away and did not come back within {Seconds} seconds", match.Id,
+                        (int)(Now - remote!.NodeGoneAt!.Value).TotalSeconds);
                 else if (exited)
                     _log.LogWarning("The server of game {Match} ended without an ending", match.Id);
                 else

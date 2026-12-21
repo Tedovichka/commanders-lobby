@@ -40,6 +40,13 @@ public sealed class NodeOptions
     /// <summary>The games at once. 0: one for each processor but one, at least one; a game server takes one processor.</summary>
     public int MaxGames { get; set; }
 
+    /// <summary>The people in the games of this node at once: a game that would pass it goes to another node. 0: no bound.</summary>
+    public int MaxPlayers { get; set; }
+
+    /// <summary>The lobby gives a new game to the nodes of the highest priority first, as long as they have room, then to the
+    /// others: a small node beside the lobby takes the games before a larger one elsewhere. 0 by default.</summary>
+    public int Priority { get; set; }
+
     /// <summary>UDP ports of this machine for the game servers. Only the node talks to them, so they need not be open.
     /// Not those of a lobby's own game servers, 8100 to 8199, for a node beside its lobby.</summary>
     public int FirstPort { get; set; } = 8200;
@@ -426,7 +433,8 @@ public sealed class NodeAgent : BackgroundService
             games = _games.Keys.ToList();
         }
         NodeWelcome welcome = await connection.InvokeAsync<NodeWelcome>(NodeMethods.Hello,
-            new NodeHello(Name, _options.Region, MaxGames, _build, games, _options.Country, NodeProtocol.Version, Carries, _drainRequested), stop);
+            new NodeHello(Name, _options.Region, MaxGames, _build, games, _options.Country, NodeProtocol.Version, Carries, _drainRequested,
+                _options.Priority, Math.Max(0, _options.MaxPlayers)), stop);
         if (welcome.Refused is not null)
             return welcome;
         foreach (Guid matchId in welcome.Forget)
@@ -437,9 +445,12 @@ public sealed class NodeAgent : BackgroundService
                 ? "The lobby runs another game server: this node keeps its games until they end and gets no new one"
                 : "The lobby runs the game server of this node: it takes new games");
         _draining = draining;
-        if (welcome.DirectUrl != _directUrl)
-            _log.LogInformation(welcome.DirectUrl.Length > 0 ? "Tunnels go the direct way of the lobby, {Url}" : "Tunnels go through the address of the lobby", welcome.DirectUrl);
-        _directUrl = welcome.DirectUrl;
+        // A node beside its lobby, at a loopback address, is there already: the direct way would go out to the public
+        // address of the machine and back in.
+        string directUrl = _lobby.IsLoopback ? "" : welcome.DirectUrl;
+        if (directUrl != _directUrl)
+            _log.LogInformation(directUrl.Length > 0 ? "Tunnels go the direct way of the lobby, {Url}" : "Tunnels go through the address of the lobby", directUrl);
+        _directUrl = directUrl;
         _directCertificate = welcome.DirectCertificate;
         return null;
     }

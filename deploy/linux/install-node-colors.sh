@@ -13,12 +13,16 @@
 # the next kit into releases/, points the color that is not running at it and starts it; the lobby, restarted with that
 # kit, gives the new games to it, and the other color finishes its games and stops by itself (run-node.sh). A color
 # restarts after a failure, not after it stopped by itself. Output: journalctl -u commanders-node@blue -f
+# NODE_UNIT names the services otherwise, for a second node on the same machine, as a small node beside its lobby:
+#   sudo NODE_UNIT=commanders-local-node ./install-node-colors.sh /srv/commanders-local-node
 set -euo pipefail
+NAME="${NODE_UNIT:-commanders-node}"
+case "$NAME" in *[!a-z0-9-]*|"") echo "NODE_UNIT: lowercase letters, digits and dashes" >&2; exit 1 ;; esac
 ROOT="${1:?sudo ./install-node-colors.sh <folder of the node> [<user>]}"
 ROOT="$(cd "$ROOT" && pwd -P)"
 OWNER="${2:-$(stat -c %U "$ROOT")}"
 GROUP="$(id -gn "$OWNER")"
-UNIT=/etc/systemd/system/commanders-node@.service
+UNIT="/etc/systemd/system/$NAME@.service"
 [ "$(id -u)" = 0 ] || { echo "Run it as root: it installs a service of the system." >&2; exit 1; }
 [ -s "$ROOT/data/node-key" ] || { echo "$ROOT/data/node-key is missing: the node needs the key of the lobby there." >&2; exit 1; }
 mkdir -p "$ROOT/releases"
@@ -61,8 +65,8 @@ unit_value() { printf '"%s"' "$(printf '%s' "$1" | sed 's/%/%%/g')"; }
 systemctl daemon-reload
 # A setting that systemd does not take leaves the unit unable to start: said here, not at the first start of a color. A
 # color whose link is not made yet is no fault of the unit.
-if systemd-analyze verify commanders-node@blue.service 2>&1 | grep -i "commanders-node@" | grep -v "is not executable" >&2; then
+if systemd-analyze verify "$NAME@blue.service" 2>&1 | grep -i "$NAME@" | grep -v "is not executable" >&2; then
 	echo "systemd does not take $UNIT, see above" >&2
 	exit 1
 fi
-echo "Installed $UNIT for $ROOT, as $OWNER. Start a color: systemctl enable --now commanders-node@blue"
+echo "Installed $UNIT for $ROOT, as $OWNER. Start a color: systemctl enable --now $NAME@blue"

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO.Pipelines;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
@@ -72,8 +73,10 @@ public static class NodeMethods
 /// <param name="Protocol">The NodeProtocol.Version of the node.</param>
 /// <param name="Carries">The games of games.json whose files its game servers have; null, from a node of before the games, for the default one only.</param>
 /// <param name="Draining">The node takes no new game (NodeMethods.Drain), also after it connected again.</param>
+/// <param name="Priority">The nodes of a higher priority take the new games first, until they are full (NodeOptions.Priority).</param>
+/// <param name="MaxPlayers">The people in its games at once, or 0 for no bound (NodeOptions.MaxPlayers).</param>
 public sealed record NodeHello(string Name, string Region, int MaxGames, string Build, IReadOnlyList<Guid> Games, string Country = "",
-    int Protocol = NodeProtocol.Version, IReadOnlyList<string>? Carries = null, bool Draining = false);
+    int Protocol = NodeProtocol.Version, IReadOnlyList<string>? Carries = null, bool Draining = false, int Priority = 0, int MaxPlayers = 0);
 
 /// <param name="Refused">Why the lobby does not take the node, or null when it does.</param>
 /// <param name="Forget">Games of the node that the lobby does not follow: the node stops them and lets them go.</param>
@@ -245,8 +248,10 @@ public sealed class NodeRegistry
     /// <param name="KeyHash">The hash of the node key it connected with: who it is, as far as the lobby can tell.</param>
     /// <param name="Current">It runs the game server of the lobby's build, and takes new games; a node of another build, or one
     /// that drains (NodeMethods.Drain), only keeps the games it has (Add).</param>
+    /// <param name="Priority">Nodes of a higher priority take new games first (NodeHello.Priority).</param>
+    /// <param name="MaxPlayers">The people in its games at once, 0 for no bound (NodeHello.MaxPlayers).</param>
     public sealed record Node(string ConnectionId, string Name, string Region, int MaxGames, string Build, string Country, IReadOnlyList<string>? Games = null,
-        string KeyHash = "", bool Current = true)
+        string KeyHash = "", bool Current = true, int Priority = 0, int MaxPlayers = 0)
     {
         /// <summary>Whether its game servers have the game; a node that said nothing has the default one.</summary>
         public bool Carries(string game, string defaultGame) => Games is null ? game == defaultGame : Games.Contains(game);
@@ -302,7 +307,8 @@ public sealed class NodeRegistry
                 replaced = true;
             }
             _nodes[connectionId] = new Node(connectionId, name, hello.Region.Trim(), Math.Max(0, hello.MaxGames), hello.Build, country,
-                hello.Carries?.Where(g => g.Length is > 0 and <= 40).Distinct().Take(64).ToList(), keyHash, current);
+                hello.Carries?.Where(g => g.Length is > 0 and <= 40).Distinct().Take(64).ToList(), keyHash, current, hello.Priority,
+                Math.Max(0, hello.MaxPlayers));
         }
         if (replaced)
             _log.LogInformation("Node {Node} connected again before its old connection ended: the new one takes its place", name);
@@ -311,8 +317,9 @@ public sealed class NodeRegistry
         else if (!current)
             _log.LogInformation("Node {Node} runs the game server {Build}, the lobby {LobbyBuild}: it keeps its {Games} games until they end and gets no new one",
                 name, hello.Build, _options.Build, hello.Games.Count);
-        _log.LogInformation("Node {Node} connected: {Games} games at once, region {Region}, build {Build}, country {Country}, carries {Carries}", name,
-            hello.MaxGames, hello.Region.Length > 0 ? hello.Region : "any", hello.Build.Length > 0 ? hello.Build : "unknown", country.Length > 0 ? country : "unknown",
+        _log.LogInformation("Node {Node} connected: {Games} games at once, {Players} players at most, priority {Priority}, region {Region}, build {Build}, country {Country}, carries {Carries}", name,
+            hello.MaxGames, hello.MaxPlayers > 0 ? hello.MaxPlayers.ToString(CultureInfo.InvariantCulture) : "any", hello.Priority, hello.Region.Length > 0 ? hello.Region : "any",
+            hello.Build.Length > 0 ? hello.Build : "unknown", country.Length > 0 ? country : "unknown",
             hello.Carries is null ? "the default game" : string.Join(", ", hello.Carries));
         return null;
     }
@@ -540,6 +547,19 @@ public sealed class NodeProcess : IGameServerProcess
 
     /// <summary>Its node said it stops to start again: it gets NodeRestartGraceSeconds to come back, not NodeGraceSeconds.</summary>
     public bool Restarting { get; set; }
+
+    private long _tunnelHeardTicks;
+
+    /// <summary>When a datagram of its game server last came from the node through a tunnel of a player; MinValue for never.
+    /// The tunnels say so for each datagram, from their own threads.</summary>
+    public DateTime TunnelHeardAt
+    {
+        get => new(Interlocked.Read(ref _tunnelHeardTicks), DateTimeKind.Utc);
+        set => Interlocked.Exchange(ref _tunnelHeardTicks, value.Ticks);
+    }
+
+    /// <summary>The lobby said that the game waits for its node while its tunnels carry it: it says so once each time the node goes.</summary>
+    public bool KeptByTunnels { get; set; }
 
     public void Kill() => _ = _nodes.StopAsync(Node, MatchId);
 }
