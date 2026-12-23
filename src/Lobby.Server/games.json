@@ -49,6 +49,30 @@
     "icon": "zh104.png"
   },
   {
+    "id": "generals",
+    "name": "C&C Generals",
+    "tag": "Generals",
+    "short": "G",
+    "tagline": "The first game of 2003, before Zero Hour",
+    "version": "1.08",
+    "byline": "by Electronic Arts · released 2003",
+    "description": "The original Generals: its three sides without the generals of Zero Hour, its units, powers, maps and computer players, from the Generals files of your game folder, on the engine of Zero Hour.",
+    "status": "download",
+    "dataChecksum": "FA5A463B",
+    "index": "/mods/generals/index.json",
+    "serverMod": "mods/generals",
+    "hide": [ "INIZH.big", "MapsZH.big", "Data/Scripts" ],
+    "year": 2003,
+    "authors": [
+      { "name": "Electronic Arts", "role": "the game", "url": "https://store.steampowered.com/app/2732960/" }
+    ],
+    "links": [ { "label": "Steam", "url": "https://store.steampowered.com/app/2732960/" } ],
+    "source": { "label": "Generals comes with Zero Hour on Steam", "url": "https://store.steampowered.com/app/2732960/" },
+    "needs": "Plays from the Generals files of your game folder (ZH_Generals on Steam), with a few small files of ours.",
+    "armies": [ { "template": 2, "name": "USA" }, { "template": 3, "name": "China" }, { "template": 4, "name": "GLA" } ],
+    "colors": { "background": "#1F2420", "border": "#4A5A44", "text": "#CFD8C8", "swatch": "#8FA67E", "tile": "#2C342A", "tileText": "#E6EDE0" }
+  },
+  {
     "id": "tedovichka-patch",
     "name": "Tedovichka Patch",
     "tag": "Tedovichka Patch",

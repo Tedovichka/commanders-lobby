@@ -107,3 +107,22 @@ key:
 `mod-manifest.py` writes it from `source.json`'s `hide` (so again at will: the mod's data do not change with it).
 `make-mod-index.py` copies it with the archives and lists it as `files` in the index, which the native client downloads.
 The game servers hide those paths themselves too, through their sandbox (`GAME_HIDE`).
+
+## A game of the player's own data: C&C Generals
+
+`generals/make-generals.py` makes the input of the kits for C&C Generals, which the Zero Hour engine plays as a mod on
+the Generals files of the player's folder (ZH_Generals on Steam). Its mod is ours only: mod.ini, the edits of
+Generals' INI files that the engine applies as it reads them (`generals-edits.ini`, mod.ini `Edits`), and an archive of
+a few INI files, written by `generals-mod/make-mod.py` of commanders-tools: our own text, and Generals' death sounds and
+launch messages in Zero Hour's form, which it makes from the Generals files of the build host's Zero Hour folder. make-generals.py copies that
+folder into `<inputs>/<version>/` and writes mod.json and `maps-generals.json` beside it, from Generals' archives of the
+Zero Hour folder of the build host (armies, colors, maps), which it reads and never copies:
+
+```
+python3 -I generals-mod/make-mod.py /tmp/generals-mod <Zero Hour folder>
+python3 -I tools/mods/generals/make-generals.py /tmp/generals-mod <Zero Hour folder> ~/commanders-kits/inputs/mods/generals <version> <data checksum>
+```
+
+The data checksum is the one the server reports with the mod. `make-mod-index.py` lists the files of edits that mod.ini
+names with it, so the browser and the native shell download them.
+
