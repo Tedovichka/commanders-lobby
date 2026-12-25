@@ -390,7 +390,9 @@ export class ModStore {
         try {
           folder = await (window as unknown as { showDirectoryPicker: Picker }).showDirectoryPicker({ id: 'game', mode: 'readwrite' });
         } catch {
-          return { ok: false, reason: 'error', message: '' };   // The player closed the picker.
+          // The player closed the picker, or the browser refused the folder: Chrome and Edge on Windows do so for all of
+          // Program Files, and tell the page no more than that.
+          return { ok: false, reason: 'error', message: /Windows/.test(navigator.userAgent) ? t('Error.ModProgramFiles') : '' };
         }
         if (!(await fileIn(folder, 'INIZH.big')))
           return { ok: false, reason: 'error', message: t('Error.ModNotGameFolder') };

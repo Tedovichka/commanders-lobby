@@ -481,7 +481,7 @@ public sealed class BotTests : IClassFixture<LobbyFactory>
         "],\"players\":[{\"slot\":0},{\"slot\":1}]}";
 
     // The game server keeps the solo pause of a match of one person against bots up to a day, and waits for him while
-    // his game is closed. A new match of his ends it, as if he gave it up, instead of keeping him out for that day.
+    // his game is closed. A new match of his ends it as saved, instead of keeping him out for that day.
     [Fact]
     public async Task ANewMatchOfThePlayerEndsHisMatchAgainstBotsThatWaitsForHim()
     {
@@ -512,7 +512,7 @@ public sealed class BotTests : IClassFixture<LobbyFactory>
         Assert.Equal(86000, state.RejoinSeconds);
         Assert.False(File.Exists(Path.Combine(directory, "server.cfg.leave")));
 
-        // He opens a room for a new match instead, and starts it: the held one ends as if he gave it up in the lobby.
+        // He opens a room for a new match instead, and starts it: the held one ends as saved.
         TaskCompletionSource<GameTicket> second = Wait.On<GameTicket>(hub, nameof(ILobbyClient.GameStarting));
         await hub.InvokeAsync<RoomInfo>(LobbyMethods.CreateRoom, new CreateRoomRequest("Anew", "tournament-tundra", "local", null, null));
         Assert.False(File.Exists(Path.Combine(directory, "server.cfg.leave")));
@@ -520,7 +520,7 @@ public sealed class BotTests : IClassFixture<LobbyFactory>
         await hub.InvokeAsync<Guid>(LobbyMethods.StartGame);
         GameTicket next = await Wait.ForAsync(second);
         Assert.NotEqual(held.MatchId, next.MatchId);
-        Assert.Equal("0", File.ReadAllText(Path.Combine(directory, "server.cfg.leave")).Trim());
+        Assert.Equal("0 save", File.ReadAllText(Path.Combine(directory, "server.cfg.leave")).Trim());
         Assert.Equal(next.MatchId, (await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState)).ActiveGame?.MatchId);
     }
 

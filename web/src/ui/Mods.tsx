@@ -186,7 +186,7 @@ function ModCard({ game, playing, rooms, onPlay, onClose }: {
     <section className="card side-card" aria-label={game.name}>
       {gameIcon(game)
         ? <div className="mod-cover with-icon" style={{ background: game.colors.tile }}><GameIcon game={game} size={128} /></div>
-        : <div className="mod-cover">{t('Mods.Cover')}</div>}
+        : <div className="mod-cover initials" style={{ background: game.colors.tile, color: game.colors.tileText }}>{game.short}</div>}
       <div className="row sheet-head" style={{ gap: 10, minWidth: 0 }}>
         <SheetBack onClose={onClose} />
         <div className="stack" style={{ gap: 4, minWidth: 0, flex: 1 }}>

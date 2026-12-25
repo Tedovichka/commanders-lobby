@@ -338,7 +338,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; padding
           <ul class="language-menu" id="language-menu" role="listbox" hidden></ul>
         </div>
         <a data-t="header.7" class="button line" href="#download">Download</a>
-        <a data-t="header.8" class="button" href="/app/">Play</a>
+        <a data-t="header.8" class="button" id="header-play" href="/app/">Play</a>
       </div>
     </div>
   </div>
@@ -402,7 +402,7 @@ RUN BY THE SERVER.</h1>
       <div>
         <p data-t="about.3"><b>Commanders Online</b> is a community-made way to play Command &amp; Conquer Generals Zero Hour online, <b>in the app on Windows, macOS, Linux and Android, or right in your browser</b>. You play your own copy of the game: the app plays it where it is installed, the page reads its files on your computer, in the tab. The lobby with accounts, rooms, chat and a rating is in the same window as the match, and players of the app and of the browser meet in it.</p>
         <p data-t="about.4">The big change is underneath. In the original game every player's computer runs the whole battle and they compare notes, which is what makes cheats, mismatches and lag spikes possible. Here <b>one server runs every match</b>, the way modern online games do, and each player's game only shows what that player is allowed to see and sends the orders.</p>
-        <p data-t="about.5">The game itself stays the Zero Hour you know: the same armies, generals and maps, with the fixes and balance of the Community Patch of TheSuperHackers, which every match loads.</p>
+        <p data-t="about.5">The game itself stays the Zero Hour you know: the same armies, generals and maps. The Community Patch of TheSuperHackers brings its fixes and balance; plain 1.04, the original C&amp;C Generals and the mods are there too.</p>
       </div>
       <div class="facts">
         <div class="fact"><b data-t="about.6">Your own Zero Hour 1.04</b><span data-t="about.7">From Steam or the EA app. Its files are checked and never uploaded; the Community Patch comes with the app and the page.</span></div>
@@ -458,9 +458,9 @@ RUN BY THE SERVER.</h1>
       <thead><tr><th scope="col"></th><th data-t="compare.4" scope="col">The app</th><th data-t="compare.5" scope="col">The browser</th></tr></thead>
       <tbody>
         <tr><th data-t="compare.6" scope="row">Speed</th><td data-t="compare.7" class="good" data-way="The app">The fastest: the game draws natively, with more frames and steadier ones, most of all in big battles.</td><td data-t="compare.8" data-way="The browser">Good on most computers, with WebGL or WebGPU. Big battles cost more frames.</td></tr>
-        <tr><th data-t="compare.9" scope="row">Install</th><td data-t="compare.10" data-way="The app">A small app. It downloads the game engine and keeps it up to date by itself.</td><td data-t="compare.11" data-way="The browser">Nothing to install. The page keeps the game, so the next visit starts at once.</td></tr>
+        <tr><th data-t="compare.9" scope="row">Install</th><td data-t="compare.10" data-way="The app">A small app. It downloads the game engine and keeps it up to date by itself.</td><td data-t="compare.11" data-way="The browser">Nothing to install. The page can keep the game, so that the next visit starts at once.</td></tr>
         <tr><th data-t="compare.12" scope="row">Systems</th><td data-t="compare.13" data-way="The app">Windows 10 or 11, macOS 26 on Apple Silicon, Linux with Steam's Proton, Android.</td><td data-t="compare.14" data-way="The browser">Computers in Chrome, Edge or Brave; iPhone and iPad in Safari.</td></tr>
-        <tr><th data-t="compare.15" scope="row">Your game folder</th><td data-t="compare.16" data-way="The app">Found by itself and played where it is. Settings, maps and replays stay in it.</td><td data-t="compare.17" data-way="The browser">Chosen once and kept by the browser; its files never leave your computer.</td></tr>
+        <tr><th data-t="compare.15" scope="row">Your game folder</th><td data-t="compare.16" data-way="The app">Found by itself and played where it is. Settings, maps and replays stay in it.</td><td data-t="compare.17" data-way="The browser">Chosen on each visit, or kept by the browser if you want; its files never leave your computer.</td></tr>
         <tr><th data-t="compare.18" scope="row">Mods</th><td data-t="compare.19" data-way="The app">All 13: each downloads once, the first time you play it, and stays in your game folder.</td><td data-t="compare.20" data-way="The browser">All 13 in Chrome, Edge or Opera, and in Brave with one setting: each downloads once into your game folder. Firefox and Safari play the Community Patch and 1.04.</td></tr>
         <tr><th data-t="compare.21" scope="row">Account, rooms, rating</th><td data-t="compare.22" data-way="The app">The same.</td><td data-t="compare.23" data-way="The browser">The same.</td></tr>
         <tr><th data-t="compare.24" scope="row">Updates</th><td data-t="compare.25" data-way="The app">By themselves.</td><td data-t="compare.26" data-way="The browser">By themselves.</td></tr>
@@ -488,34 +488,38 @@ RUN BY THE SERVER.</h1>
           <li data-t="features.10">Easy, medium and hard bots, which play on the server; set their army, color, team and start.</li>
           <li data-t="features.11">All armies and generals of Zero Hour, teams of up to four, random starts or picked ones.</li>
           <li data-t="features.12">In the match: the list of players, chat to all or to allies, and the settings, without leaving the game.</li>
+          <li data-t="features.22">Save, leave and go on later. A match against bots is saved as well when you close the game or lose the connection.</li>
+          <li data-t="features.23">Your own hotkeys, or those of your generals.csf, and a gamepad if you like.</li>
         </ul>
       </div>
       <div class="feature">
         <h3 data-t="features.13">Maps</h3>
         <ul>
           <li data-t="features.14">Every map of Zero Hour, with its picture and its start positions.</li>
-          <li data-t="features.15">Community maps on the server, like the 25 Art of Defense maps of Twinsen's pack.</li>
+          <li data-t="features.15">More than 1,500 community maps on the server, among them the 25 Art of Defense maps of Twinsen's pack.</li>
           <li data-t="features.16">A map you do not have downloads by itself when you pick it or join its room.</li>
         </ul>
       </div>
       <div class="feature">
         <h3 data-t="features.17">Spectators, rating and results</h3>
         <ul>
-          <li data-t="features.18">Watching running matches as a spectator, the whole map without fog of war and 30 seconds late, is coming to the browser.</li>
-          <li data-t="features.19">A rating for every player, which goes up and down with games against people; games with bots leave it alone.</li>
+          <li data-t="features.18">Watch running matches as a spectator, in the app or in the browser: the whole map without fog of war, 30 seconds late if the host wants it.</li>
+          <li data-t="features.19">A rating for every player, from games of the Community Patch against people; games with bots leave it alone.</li>
           <li data-t="features.20">The results of each match: score, money, units and buildings made, lost and destroyed.</li>
+          <li data-t="features.21">Replays of the matches: watch them in the lobby, and jump to any moment.</li>
         </ul>
       </div>
       <div class="feature wide" id="mods">
         <h3 data-t="mods.1">Mods, run by the server too</h3>
         <ul>
           <li data-t="mods.2">Thirteen mods besides the Community Patch and the plain Zero Hour 1.04. Each room plays one game: pick the mod when you make the room, or join a room of it.</li>
+          <li data-t="mods.19">The original C&amp;C Generals of 2003 is there too, from the Generals files in your game folder.</li>
           <li data-t="mods.3">A mod downloads once, the first time you play it, into your game folder under <code>CommandersOnlineData/Mods</code>; an update downloads only what changed.</li>
           <li data-t="mods.4">The server runs their matches as it runs the others: no cheats to fear, no mismatches, and back into the game after a crash.</li>
           <li data-t="mods.5">In the browser mods need Chrome, Edge or Opera, or Brave with one setting. The rating counts the games of the Community Patch.</li>
         </ul>
         <div class="mods">
-          <span data-t="mods.6">Contra X</span><span data-t="mods.7">C&amp;C: Shockwave Chaos</span><span data-t="mods.8">Generals 2: Revolution Project</span><span data-t="mods.9">The End of Days</span><span data-t="mods.10">Cold War Crisis</span><span data-t="mods.11">C&amp;C World War II</span><span data-t="mods.12">Korean War 2</span><span data-t="mods.13">The Power of the West</span><span data-t="mods.14">Continue</span><span data-t="mods.15">C&amp;C Tiberian Dawn Redux</span><span data-t="mods.16">C&amp;C Red Alert Redux</span><span data-t="mods.17">CnC Blast Out</span><span data-t="mods.18">Light of Five Stars</span>
+          <span>C&amp;C Generals</span><span data-t="mods.6">Contra X</span><span data-t="mods.7">C&amp;C: Shockwave Chaos</span><span data-t="mods.8">Generals 2: Revolution Project</span><span data-t="mods.9">The End of Days</span><span data-t="mods.10">Cold War Crisis</span><span data-t="mods.11">C&amp;C World War II</span><span data-t="mods.12">Korean War 2</span><span data-t="mods.13">The Power of the West</span><span data-t="mods.14">Continue</span><span data-t="mods.15">C&amp;C Tiberian Dawn Redux</span><span data-t="mods.16">C&amp;C Red Alert Redux</span><span data-t="mods.17">CnC Blast Out</span><span data-t="mods.18">Light of Five Stars</span>
         </div>
       </div>
     </div>
@@ -525,18 +529,12 @@ RUN BY THE SERVER.</h1>
     <div data-t="screens.1" class="label">Screenshots</div>
     <h2 data-t="screens.2">How it looks</h2>
     <div class="shots">
-      <figure><a href="/shots/2-home.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt1" src="/shots/2-home.png" alt="The home page of the client: open rooms, matches to watch, global chat and the players online" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.3"><b>Home</b>Rooms, matches to watch, chat and who is online.</figcaption></figure>
-      <figure><a href="/shots/3b-new-room.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt2" src="/shots/3b-new-room.png" alt="Making a new room: name, map, starting cash and spectators" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.4"><b>A new room</b>Pick the map and the rules, open it to everybody.</figcaption></figure>
-      <figure><a href="/shots/4-room.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt3" src="/shots/4-room.png" alt="A room of four players with their armies, colors, teams and starts, the map and the chat" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.5"><b>The room</b>Armies, colors, teams and starts, then everybody is ready.</figcaption></figure>
-      <figure><a href="/shots/3-games.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt4" src="/shots/3-games.png" alt="The rooms to join and the matches running now, which anybody may watch" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.6"><b>Custom lobby</b>Rooms to join, and the matches running now to watch.</figcaption></figure>
-      <figure><a href="/shots/4c-room-map-download.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt5" src="/shots/4c-room-map-download.png" alt="A room on a custom map that a player downloads, with the progress shown to everybody" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.7"><b>Custom maps</b>A missing map downloads by itself, and the room sees it.</figcaption></figure>
-      <figure><a href="/shots/8-match-players.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt6" src="/shots/8-match-players.png" alt="The players of a running match, with one who lost the connection" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.8"><b>In the match</b>Who plays, who left, who lost the connection.</figcaption></figure>
-      <figure><a href="/shots/9b-match-menu-pause.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt7" src="/shots/9b-match-menu-pause.png" alt="The menu of the match with the chat beside it, and a player asking for a pause in a yellow strip" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.9"><b>Menu and pause</b>Chat beside the menu, a pause when most agree.</figcaption></figure>
-      <figure><a href="/shots/12-match-waiting.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt8" src="/shots/12-match-waiting.png" alt="The match waits for two players who lost the connection, with votes to kick them or to wait a minute more" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.10"><b>Lost connection</b>The match waits; the others vote to wait or kick.</figcaption></figure>
-      <figure><a href="/shots/2c-home-rejoin.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt9" src="/shots/2c-home-rejoin.png" alt="After a crash the client offers to go back into the match, with the time left to come back" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.11"><b>Back into the game</b>After a crash, one click returns you to the match.</figcaption></figure>
-      <figure><a href="/shots/12b-match-paused.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt10" src="/shots/12b-match-paused.png" alt="A paused match with the time left and the vote of all players to go on" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.12"><b>Paused</b>A minute to breathe; all players together go on.</figcaption></figure>
-      <figure><a href="/shots/6-results.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt11" src="/shots/6-results.png" alt="The results of a match with the score and the rating of each player" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.13"><b>Results</b>Score, units, buildings and the change of rating.</figcaption></figure>
-      <figure><a href="/shots/6c-results-charts.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt12" src="/shots/6c-results-charts.png" alt="The charts of one player through the match: income, spending, score, units and buildings" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.14"><b>The match in charts</b>Income, spending, units and buildings minute by minute.</figcaption></figure>
+      <figure><a href="/shots/play.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt4" src="/shots/play.png" alt="The rooms to join and the matches running now, which anybody may watch" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.6"><b>Custom lobby</b>Rooms to join, and the matches running now to watch.</figcaption></figure>
+      <figure><a href="/shots/room.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt3" src="/shots/room.png" alt="A room of four players with their armies, colors, teams and starts, the map and the chat" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.5"><b>The room</b>Armies, colors, teams and starts, then everybody is ready.</figcaption></figure>
+      <figure><a href="/shots/mods.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt13" src="/shots/mods.png" alt="The mods of the lobby, with how many people play each and the size of its download" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.15"><b>Mods</b>Pick one, download it once, play it with others.</figcaption></figure>
+      <figure><a href="/shots/replays.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt14" src="/shots/replays.png" alt="The replays of finished matches, with buttons to watch and to download them" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.16"><b>Replays</b>Matches to watch again, from any moment.</figcaption></figure>
+      <figure><a href="/shots/saves.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt15" src="/shots/saves.png" alt="The saved games of a player, with the map and the players of each" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.17"><b>Saves</b>A match goes on from where you left it.</figcaption></figure>
+      <figure><a href="/shots/hotkeys.png" target="_blank" rel="noopener"><img data-t-alt="screens.alt16" src="/shots/hotkeys.png" alt="The hotkeys of the game in the settings, each changed with a press of a key" loading="lazy" width="1600" height="900"></a><figcaption data-t="screens.18"><b>Hotkeys</b>Every key as you want it.</figcaption></figure>
     </div>
   </section>
 
@@ -898,7 +896,12 @@ function showApps(index) {
     tile.querySelector(".needs").textContent = ready && entry.size ? needs + " · " + sizeOf(entry.size) : needs;
     if (system === own && !tile.hidden) lead = tile;
   });
-  lead = lead || platformTiles.find(tile => tile.dataset.system === "browser");
+  // Android plays in its app, not in a tab: no way to the browser there.
+  const appOnly = own === "android" && !!lead && !!entryOf(index, own);
+  const browser = platformTiles.find(tile => tile.dataset.system === "browser");
+  browser.hidden = appOnly;
+  document.getElementById("header-play").hidden = appOnly;
+  lead = lead || browser;
   platformTiles.forEach(tile => tile.classList.toggle("lead", tile === lead));
   platforms.append(lead, ...platformTiles.filter(tile => tile !== lead));
 }

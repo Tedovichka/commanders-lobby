@@ -222,9 +222,8 @@ button, input, select { font: inherit; color: inherit; }
   font-size: 16px; letter-spacing: 1px; overflow: hidden; white-space: nowrap; }
 .state-chip { justify-self: end; max-width: 100%; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; font-weight: 600;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mod-cover { flex: none; height: 150px; border-radius: 4px; border: 1px dashed #3A4452; display: flex; align-items: center; justify-content: center; color: var(--faint);
-  font-size: 14px; background: repeating-linear-gradient(135deg, var(--bar) 0 12px, var(--panel) 12px 24px); }
-.mod-cover.with-icon { border: 1px solid var(--soft-line); }
+.mod-cover { flex: none; height: 150px; border-radius: 4px; border: 1px solid var(--soft-line); display: flex; align-items: center; justify-content: center; }
+.mod-cover.initials { font-family: var(--display); font-weight: 700; font-size: 76px; letter-spacing: 3px; }
 .mod-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .mod-stat { display: flex; flex-direction: column; gap: 2px; background: var(--ground); border: 1px solid var(--soft-line); border-radius: 4px; padding: 10px 12px; min-width: 0; }
 .mod-stat > .label { font-family: var(--body); font-weight: 400; color: var(--faint); font-size: 12px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -282,6 +281,14 @@ button, input, select { font: inherit; color: inherit; }
 .color-select .select { color: transparent; }
 .color-select .select option { color: var(--text); }
 .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.setting-row .segmented.compact button { flex: 1 0 auto; min-height: 36px; white-space: nowrap; }
+/* The settings keep their height, and the picture of the map takes what is left, as in a low window. */
+.room-side { min-height: 0; overflow-y: auto; }
+.room-side > * { flex: none; }
+.room-side > .grow { flex: 1 0 0; }
+.room-side > .room-map { flex: 0 1 auto; min-height: 220px; }
+.room-map .map-preview { min-height: 120px; }
+.room-map > :not(.map-preview) { flex: none; }
 .checks-2 { display: grid; grid-template-columns: 1fr 1fr; }
 
 /* The map */

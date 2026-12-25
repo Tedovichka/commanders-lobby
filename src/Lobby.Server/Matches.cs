@@ -692,7 +692,7 @@ public sealed partial class MatchManager
         var playerTokens = players.Where(p => !p.IsBot).Select(p => (p.UserId, p.Login, p.Slot, NewToken())).ToList();
 
         // A person whose match against bots holds him while he is away (a solo pause keeps it up to a day, a lost
-        // connection its rejoin window) starts anew: that match ends first, as if he gave it up, and frees its server.
+        // connection its rejoin window) starts anew: that match ends first, as saved, and frees its server.
         foreach (var player in playerTokens)
             await EndHeldSoloAsync(player.UserId);
 
@@ -1272,8 +1272,8 @@ public sealed partial class MatchManager
     /// </summary>
     public Task<bool> AbandonAsync(Guid userId) => AbandonAsync(userId, null);
 
-    /// <summary>AbandonAsync of the match with this id only, when it is given.</summary>
-    private async Task<bool> AbandonAsync(Guid userId, Guid? onlyMatch)
+    /// <summary>AbandonAsync of the match with this id only, when it is given; with save, that match ends as saved.</summary>
+    private async Task<bool> AbandonAsync(Guid userId, Guid? onlyMatch, bool save = false)
     {
         string? node;
         string directory;
@@ -1288,11 +1288,12 @@ public sealed partial class MatchManager
             match.Abandoned.Add(userId);
             (node, directory, slot, matchId) = (match.Node, match.Directory, match.Players.First(p => p.UserId == userId).Slot, match.Id);
         }
-        _log.LogInformation("Player {User} gave game {Match} up in the lobby", userId, matchId);
+        if (!save)
+            _log.LogInformation("Player {User} gave game {Match} up in the lobby", userId, matchId);
         if (node is not null)
-            await _nodes.LeaveAsync(node, matchId, slot);
+            await _nodes.LeaveAsync(node, matchId, slot, save);
         else
-            WriteLeave(directory, slot);
+            WriteLeave(directory, slot, save);
         return true;
     }
 
@@ -1315,8 +1316,8 @@ public sealed partial class MatchManager
             return HeldSoloMatch(userId) is not null;
     }
 
-    /// <summary>The held match of the player alone against bots ends, as if he gave it up in the lobby: he loses it, and
-    /// its game server stops once the status has him out. False: he has none.</summary>
+    /// <summary>The held match of the player alone against bots ends as saved: he goes on with it from his saves, and its game
+    /// server stops. A match of less than a minute, or a game server of before this, ends as if he gave it up. False: he has none.</summary>
     private async Task<bool> EndHeldSoloAsync(Guid userId)
     {
         Guid matchId;
@@ -1326,16 +1327,17 @@ public sealed partial class MatchManager
                 return false;
             matchId = held.Id;
         }
-        _log.LogInformation("Player {User} starts a new match: his match {Match} against bots, which waited for him, ends", userId, matchId);
-        return await AbandonAsync(userId, matchId);
+        _log.LogInformation("Player {User} starts a new match: his match {Match} against bots, which waited for him, ends as saved", userId, matchId);
+        return await AbandonAsync(userId, matchId, save: true);
     }
 
-    /// <summary>The slot of a player who gave the game up, for its game server, which reads server.cfg.leave every second.</summary>
-    public static void WriteLeave(string directory, int slot)
+    /// <summary>The slot of a player who gave the game up, for its game server, which reads server.cfg.leave every second. With
+    /// save, the match against bots ends as saved; a game server of before this reads the slot alone.</summary>
+    public static void WriteLeave(string directory, int slot, bool save = false)
     {
         try
         {
-            File.AppendAllText(Path.Combine(directory, "server.cfg.leave"), slot.ToString(CultureInfo.InvariantCulture) + "\n");
+            File.AppendAllText(Path.Combine(directory, "server.cfg.leave"), slot.ToString(CultureInfo.InvariantCulture) + (save ? " save\n" : "\n"));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

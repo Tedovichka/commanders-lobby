@@ -164,8 +164,8 @@ export function Room({ room }: { room: RoomInfo }) {
           </section>
         </div>
 
-        <div className="stack" style={{ gap: 16, minHeight: 0 }}>
-          <section className="card stack" style={{ padding: 18, gap: 12 }}>
+        <div className="stack room-side" style={{ gap: 16 }}>
+          <section className="card stack room-map" style={{ padding: 18, gap: 12 }}>
             <MapPreview map={map} maxPlayers={room.maxPlayers} slots={room.slots} height={280} onPick={pickStart} onClear={clearStart} canPick={canPick} roomGame={game} />
             {isHost && !resume ? <MapChoice room={room} /> : (
               <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
@@ -396,6 +396,8 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
   const offLadder = view.games.length > 0 && !gameOf(room.game).ladder;
   const ladder = view.games.find((g) => g.ladder);
   const set = (change: Partial<RoomSettings>) => void lobby.run(() => lobby.setSettings({ ...s, ...change }));
+  // Two in a row, the delay of the spectators beside them: without Rated, Quick end takes its place.
+  const quickEnd = <label className="check"><input type="checkbox" checked={!!s.quickEnd} onChange={(e) => set({ quickEnd: e.target.checked })} />{t('Games.QuickEnd')}</label>;
   return (
     <section className="card stack" style={{ padding: 18, gap: 10 }}>
       <span className="label" style={{ fontSize: 16 }}>{t('Room.Settings')}</span>
@@ -403,7 +405,7 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
         <div className="stack" style={{ gap: 2 }}>
           <div className="setting-row" style={{ marginBottom: 4 }}>
             <span className="muted">{t('Room.StartingCash')}</span>
-            <Segmented label={t('Room.StartingCash')} value={s.startingCash} onChange={(cash) => set({ startingCash: cash })}
+            <Segmented compact label={t('Room.StartingCash')} value={s.startingCash} onChange={(cash) => set({ startingCash: cash })}
               options={[...new Set([...cashOptions, s.startingCash])].sort(cashOrder).map((c) => ({ value: c, label: cashText(c) }))} />
           </div>
           <div className="setting-row" style={{ marginBottom: 4 }}>
@@ -411,18 +413,19 @@ function RoomSettingsCard({ room, isHost, hasBots }: { room: RoomInfo; isHost: b
             <Segmented label={t('Room.Vision')} value={s.vision ?? 0} onChange={(vision) => set({ vision })} options={visionOptions()} />
           </div>
           <div className="checks-2">
-            <label className={'check' + (hasBots || offLadder || !ratable(s) ? ' disabled' : '')}
-              title={offLadder && ladder ? f('Games.RatedLadderOnly', ladder.name) : t('Room.RatedBots')}>
-              <input type="checkbox" checked={s.rated && !hasBots && !offLadder && ratable(s)} disabled={hasBots || offLadder || !ratable(s)} onChange={(e) => set({ rated: e.target.checked })} />{t('Room.Rated')}
-            </label>
+            {!offLadder && (
+              <label className={'check' + (hasBots || !ratable(s) ? ' disabled' : '')} title={t('Room.RatedBots')}>
+                <input type="checkbox" checked={s.rated && !hasBots && ratable(s)} disabled={hasBots || !ratable(s)} onChange={(e) => set({ rated: e.target.checked })} />{t('Room.Rated')}
+              </label>
+            )}
             <label className="check"><input type="checkbox" checked={s.limitSuperweapons} onChange={(e) => set({ limitSuperweapons: e.target.checked })} />{t('Games.LimitSuperweapons')}</label>
+            {offLadder && quickEnd}
             <label className="check"><input type="checkbox" checked={s.allowSpectators} onChange={(e) => set({ allowSpectators: e.target.checked })} />{t('Room.Spectators')}</label>
             <label className={'check' + (s.allowSpectators ? '' : ' disabled')}>
               <input type="checkbox" checked={s.spectatorDelay} disabled={!s.allowSpectators} onChange={(e) => set({ spectatorDelay: e.target.checked })} />{t('Room.SpectatorDelayShort')}
             </label>
-            <label className="check"><input type="checkbox" checked={!!s.quickEnd} onChange={(e) => set({ quickEnd: e.target.checked })} />{t('Games.QuickEnd')}</label>
+            {!offLadder && quickEnd}
           </div>
-          {offLadder && ladder && <span className="settings-note">{f('Games.RatedLadderOnly', ladder.name)}</span>}
         </div>
       ) : (
         <div className="stack" style={{ gap: 10 }}>

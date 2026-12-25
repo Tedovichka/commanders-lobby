@@ -34,8 +34,8 @@ function StoreBar() {
   );
 }
 
-/** Offers to keep the game in this browser, once it runs from a folder of this visit. */
-export function KeepGameBanner() {
+/** Offers to keep the game in this browser, once it runs from a folder of this visit; not in a room, whose page needs its height. */
+export function KeepGameBanner({ inRoom }: { inRoom: boolean }) {
   const game = useEngine();
   const [hidden, setHidden] = useState(dismissed);
   // KEEP IT was pressed in this visit: what came of it shows until OK.
@@ -62,6 +62,8 @@ export function KeepGameBanner() {
     );
   if (hidden || game.state !== 'ready' || game.fromStore || game.stored || !engine.canStore)
     return game.storeError && !hidden ? <div className="banner-note">{game.storeError}</div> : null;
+  if (inRoom)
+    return null;
   const later = () => {
     try {
       window.localStorage.setItem(DISMISSED_KEY, '1');

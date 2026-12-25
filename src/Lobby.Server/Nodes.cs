@@ -73,6 +73,9 @@ public static class NodeMethods
     public const string StopGame = "StopGame";
     public const string OpenTunnel = "OpenTunnel";
     public const string LeaveGame = "LeaveGame";
+    /// <summary>The player of a match alone against bots, who is away from it, starts another: his match ends as saved. Only a node
+    /// that said it knows this (NodeHello.SavesOnLeave) gets it, another one gets LeaveGame.</summary>
+    public const string SaveAndLeaveGame = "SaveAndLeaveGame";
     /// <summary>A spectator watches the playback of a replay: its game server, which stands at its start, plays it. Only a node
     /// that said it plays replays (NodeHello.Replays) gets it.</summary>
     public const string WatchedGame = "WatchedGame";
@@ -93,9 +96,10 @@ public static class NodeMethods
 /// <param name="MaxPlayers">The people in its games at once, or 0 for no bound (NodeOptions.MaxPlayers).</param>
 /// <param name="Replays">Its game servers play replays for spectators (NodeGame.Replay, NodeMethods.WatchedGame).</param>
 /// <param name="ReplayBuilds">The builds of the older releases beside its own whose game servers play replays (NodeGame.Build).</param>
+/// <param name="SavesOnLeave">It takes NodeMethods.SaveAndLeaveGame.</param>
 public sealed record NodeHello(string Name, string Region, int MaxGames, string Build, IReadOnlyList<Guid> Games, string Country = "",
     int Protocol = NodeProtocol.Version, IReadOnlyList<string>? Carries = null, bool Draining = false, int Priority = 0, int MaxPlayers = 0,
-    bool Replays = false, IReadOnlyList<string>? ReplayBuilds = null);
+    bool Replays = false, IReadOnlyList<string>? ReplayBuilds = null, bool SavesOnLeave = false);
 
 /// <param name="Refused">Why the lobby does not take the node, or null when it does.</param>
 /// <param name="Forget">Games of the node that the lobby does not follow: the node stops them and lets them go.</param>
@@ -279,9 +283,10 @@ public sealed class NodeRegistry
     /// <param name="Draining">It said it drains, or was told to: it goes once its games ended.</param>
     /// <param name="Replays">Its game servers play replays (NodeHello.Replays).</param>
     /// <param name="ReplayBuilds">The builds of its older releases that play replays (NodeHello.ReplayBuilds).</param>
+    /// <param name="SavesOnLeave">It takes NodeMethods.SaveAndLeaveGame (NodeHello.SavesOnLeave).</param>
     public sealed record Node(string ConnectionId, string Name, string Region, int MaxGames, string Build, string Country, IReadOnlyList<string>? Games = null,
         string KeyHash = "", bool Current = true, int Priority = 0, int MaxPlayers = 0, bool Draining = false, bool Replays = false,
-        IReadOnlyList<string>? ReplayBuilds = null)
+        IReadOnlyList<string>? ReplayBuilds = null, bool SavesOnLeave = false)
     {
         /// <summary>Whether its game servers have the game; a node that said nothing has the default one.</summary>
         public bool Carries(string game, string defaultGame) => Games is null ? game == defaultGame : Games.Contains(game);
@@ -339,7 +344,7 @@ public sealed class NodeRegistry
             _nodes[connectionId] = new Node(connectionId, name, hello.Region.Trim(), Math.Max(0, hello.MaxGames), hello.Build, country,
                 hello.Carries?.Where(g => g.Length is > 0 and <= 40).Distinct().Take(64).ToList(), keyHash, current, hello.Priority,
                 Math.Max(0, hello.MaxPlayers), hello.Draining, hello.Replays,
-                hello.ReplayBuilds?.Where(b => b.Length is > 0 and <= 40 && b.All(char.IsAsciiLetterOrDigit)).Distinct().Take(64).ToList());
+                hello.ReplayBuilds?.Where(b => b.Length is > 0 and <= 40 && b.All(char.IsAsciiLetterOrDigit)).Distinct().Take(64).ToList(), hello.SavesOnLeave);
         }
         if (replaced)
             _log.LogInformation("Node {Node} connected again before its old connection ended: the new one takes its place", name);
@@ -410,15 +415,15 @@ public sealed class NodeRegistry
             throw new InvalidOperationException($"Node {nodeName} did not start the game: {error}");
     }
 
-    /// <summary>Has a node stop a game and let it go, if the node is there.</summary>
-    /// <summary>A player gives the match up in the lobby while his game is closed: the node tells its game server.</summary>
-    public async Task LeaveAsync(string nodeName, Guid matchId, int slot)
+    /// <summary>A player gives the match up in the lobby while his game is closed: the node tells its game server. With save, the
+    /// player of a match alone against bots starts another one, and this one ends as saved.</summary>
+    public async Task LeaveAsync(string nodeName, Guid matchId, int slot, bool save = false)
     {
         if (ByName(nodeName) is not Node node)
             return;
         try
         {
-            await _hub.Clients.Client(node.ConnectionId).SendAsync(NodeMethods.LeaveGame, matchId, slot);
+            await _hub.Clients.Client(node.ConnectionId).SendAsync(save && node.SavesOnLeave ? NodeMethods.SaveAndLeaveGame : NodeMethods.LeaveGame, matchId, slot);
         }
         catch (Exception exception) when (exception is IOException or InvalidOperationException)
         {

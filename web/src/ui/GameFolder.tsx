@@ -37,6 +37,11 @@ export const picksZip = /iPad|iPhone|iPod|Android/.test(userAgent) || uaPlatform
  * offers the app instead of the zip (GameGate.tsx). The app's own WebView has the native shell (engine.ts nativeShell).
  */
 export const androidBrowser = /Android/.test(userAgent) || uaPlatform === 'Android' || androidAsDesktop;
+/**
+ * Chrome and Edge on Windows refuse File System Access to Program Files and everything in it, where Steam and the EA app
+ * install the game, and tell the page only that the picker closed. The file input of a folder takes it from there.
+ */
+const folderRefused = /Windows/.test(userAgent) || uaPlatform === 'Windows';
 
 /** The one zip archive among the files of a picked folder that is not the game's (no INIZH.big), as Downloads of a phone, or null. */
 function onlyZip(entries: FolderEntry[]): File | null {
@@ -49,16 +54,18 @@ function onlyZip(entries: FolderEntry[]): File | null {
 /**
  * The button that picks the folder of the game, as Folder… of the desktop client, and gives it to the engine. Where the
  * browser has File System Access it picks the folder with it and keeps its handle: mods go into that folder later with one
- * request to write it, and no second picker. Elsewhere a file input of a folder.
+ * request to write it, and no second picker. Elsewhere, on Windows, and after a picker that gave no folder, which may have
+ * refused it (~/Library of macOS), a file input of a folder.
  */
 export function FolderButton({ className, label, disabled = false }: { className: string; label: string; disabled?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const closed = useRef(false);
   useEffect(() => {
     if (!picksZip)
       input.current?.setAttribute('webkitdirectory', '');
   }, []);
   async function pick() {
-    if (picksZip || !canUseFolder()) {
+    if (picksZip || folderRefused || closed.current || !canUseFolder()) {
       input.current?.click();
       return;
     }
@@ -67,7 +74,8 @@ export function FolderButton({ className, label, disabled = false }: { className
       folder = await (window as unknown as { showDirectoryPicker(options: { id: string; mode: string }): Promise<FileSystemDirectoryHandle> })
         .showDirectoryPicker({ id: 'game', mode: 'read' });
     } catch {
-      return;   // The player closed the picker.
+      closed.current = true;   // The player closed the picker, or the browser refused the folder: the page cannot tell.
+      return;
     }
     const entries = await listFolder(folder);
     // A folder with the archive of the game in it and not the game: the archive.

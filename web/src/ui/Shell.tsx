@@ -274,7 +274,7 @@ export function Shell() {
   return (
     <div className="shell">
       {topBar && <TopBar page={page} go={go} />}
-      <Banners onAbandon={() => setAbandoning(true)} />
+      <Banners inRoom={inRoom} onAbandon={() => setAbandoning(true)} />
       <main className="page">
         {view.result ? <Results />
           : resultComing ? <ResultsWait awaited={view.awaitingResult!} />
@@ -346,7 +346,7 @@ function rejoinClock(seconds: number) {
   return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${ss}` : `${Math.floor(seconds / 60)}:${ss}`;
 }
 
-function Banners({ onAbandon }: { onAbandon: () => void }) {
+function Banners({ inRoom, onAbandon }: { inRoom: boolean; onAbandon: () => void }) {
   const view = useLobby();
   const game = useEngine();
   useSecondTick();
@@ -367,7 +367,7 @@ function Banners({ onAbandon }: { onAbandon: () => void }) {
         </div>
       )}
       {view.phase === 'reconnecting' && <div className="banner-note">{t('Shell.Reconnecting')}</div>}
-      <KeepGameBanner />
+      <KeepGameBanner inRoom={inRoom} />
       {view.servers && view.servers.freeGames <= 0 && <div className="banner-note">{t('Shell.ServersFull')}</div>}
     </>
   );

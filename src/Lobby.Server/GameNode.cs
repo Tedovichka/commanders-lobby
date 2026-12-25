@@ -406,7 +406,8 @@ public sealed class NodeAgent : BackgroundService
             {
                 connection.On<NodeGame, string?>(NodeMethods.StartGame, StartGameAsync);
                 connection.On<Guid>(NodeMethods.StopGame, Forget);
-                connection.On<Guid, int>(NodeMethods.LeaveGame, Leave);
+                connection.On<Guid, int>(NodeMethods.LeaveGame, (matchId, slot) => Leave(matchId, slot, save: false));
+                connection.On<Guid, int>(NodeMethods.SaveAndLeaveGame, (matchId, slot) => Leave(matchId, slot, save: true));
                 connection.On<Guid>(NodeMethods.WatchedGame, Watched);
                 connection.On<Guid, string>(NodeMethods.PlaybackControl, ControlPlayback);
                 // A tunnel lasts the whole game. The connection takes the next message of the lobby only once a handler is done,
@@ -522,7 +523,7 @@ public sealed class NodeAgent : BackgroundService
         }
         NodeWelcome welcome = await connection.InvokeAsync<NodeWelcome>(NodeMethods.Hello,
             new NodeHello(Name, _options.Region, MaxGames, _build, games, _options.Country, NodeProtocol.Version, Carries, _drainRequested,
-                _options.Priority, Math.Max(0, _options.MaxPlayers), _options.PlaysReplays, _options.PlaysReplays ? ReplayBuilds() : null), stop);
+                _options.Priority, Math.Max(0, _options.MaxPlayers), _options.PlaysReplays, _options.PlaysReplays ? ReplayBuilds() : null, SavesOnLeave: true), stop);
         if (welcome.Refused is not null)
             return welcome;
         foreach (Guid matchId in welcome.Forget)
@@ -882,17 +883,18 @@ public sealed class NodeAgent : BackgroundService
 
     private static string HashOf(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    /// <summary>Stops a game, if its server still runs, and lets it go.</summary>
-    /// <summary>A player gave the match up in the lobby: its game server reads the slot from server.cfg.leave.</summary>
-    public void Leave(Guid matchId, int slot)
+    /// <summary>A player gave the match up in the lobby, or with save, left it for another: its game server reads the slot from
+    /// server.cfg.leave.</summary>
+    public void Leave(Guid matchId, int slot, bool save)
     {
         Game? game;
         lock (_lock)
             game = _games.GetValueOrDefault(matchId);
         if (game is not null)
-            MatchManager.WriteLeave(game.Directory, slot);
+            MatchManager.WriteLeave(game.Directory, slot, save);
     }
 
+    /// <summary>Stops a game, if its server still runs, and lets it go.</summary>
     public void Forget(Guid matchId)
     {
         Game? game;
