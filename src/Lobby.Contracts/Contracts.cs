@@ -301,6 +301,9 @@ public sealed record CreateRoomRequest(
 /// <summary>Changes of the player's own slot. Null keeps a value.</summary>
 public sealed record SlotChange(Army? Army = null, int? Color = null, int? Team = null, int? StartPosition = null);
 
+/// <summary>TheSuperHackers @feature tedovichka 26/12/2026 A player whom the player banned from his rooms and from his chat.</summary>
+public sealed record BannedPlayer(Guid UserId, string Login, DateTimeOffset At);
+
 public sealed record ChatMessage(string Channel, string From, string Text, DateTimeOffset At);
 
 /// <summary>A match the player played: its game and map, and the army, color and team he played it with.</summary>
@@ -503,6 +506,11 @@ public interface ILobbyClient
     Task RoomsChanged(IReadOnlyList<RoomInfo> rooms);
     Task RoomChanged(RoomInfo room);
     Task RoomClosed(Guid roomId);
+    /// <summary>
+    /// The host removed the player from the room, for good when he banned him. RoomClosed comes before it, by which a client
+    /// that does not know this call leaves the room too.
+    /// </summary>
+    Task RemovedFromRoom(string roomName, bool banned);
     Task Chat(ChatMessage message);
     Task PresenceChanged(IReadOnlyList<string> online);
     Task MatchesChanged(IReadOnlyList<MatchInfo> matches);
@@ -606,6 +614,10 @@ public static class LobbyMethods
     public const string GetSavedGames = "GetSavedGames";
     public const string ResumeSavedGame = "ResumeSavedGame";
     public const string DeleteSavedGame = "DeleteSavedGame";
+    public const string KickPlayer = "KickPlayer";
+    public const string BanPlayer = "BanPlayer";
+    public const string UnbanPlayer = "UnbanPlayer";
+    public const string GetBans = "GetBans";
 }
 
 public static class ChatChannels

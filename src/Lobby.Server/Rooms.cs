@@ -444,7 +444,8 @@ public sealed class RoomManager
         moving.Clear(SlotState.Closed);
     }
 
-    public RoomInfo Join(Guid userId, string login, Guid roomId, string? password)
+    /// <param name="bannedBy">Whether a player, the host of the room, banned the one who comes (BanList).</param>
+    public RoomInfo Join(Guid userId, string login, Guid roomId, string? password, Func<Guid, bool>? bannedBy = null)
     {
         lock (_lock)
         {
@@ -454,6 +455,8 @@ public sealed class RoomManager
             if (_roomOfUser.ContainsKey(userId))
                 throw new LobbyException("already_in_room", "Leave your room first.");
             Room room = _rooms.GetValueOrDefault(roomId) ?? throw new LobbyException("unknown_room", "There is no such room.");
+            if (bannedBy?.Invoke(room.HostId) == true)
+                throw new LobbyException("banned", "The host banned you.");
             if (room.Starting)
                 throw new LobbyException("room_starting", "The game in this room is starting.");
             if (room.PasswordHash is not null &&
@@ -534,12 +537,7 @@ public sealed class RoomManager
             if (!_roomOfUser.Remove(userId, out Guid id) || !_rooms.TryGetValue(id, out Room? room))
                 return null;
             roomId = id;
-            SlotData slot = room.Slots.First(s => s.UserId == userId);
-            // In a room of a saved game the place stays his, as the match had it.
-            if (slot.ReservedFor is not null)
-                (slot.State, slot.UserId, slot.Ready) = (SlotState.Open, null, false);
-            else
-                slot.Clear(SlotState.Open);
+            Vacate(room, userId);
             SlotData? next = room.Players.FirstOrDefault();
             if (next is null)
             {
@@ -549,6 +547,49 @@ public sealed class RoomManager
             if (room.HostId == userId)
                 room.HostId = next.UserId!.Value;
             return ToInfo(room);
+        }
+    }
+
+    /// <summary>The place of a person who goes, open again. Under the lock.</summary>
+    private static void Vacate(Room room, Guid userId)
+    {
+        SlotData slot = room.Slots.First(s => s.UserId == userId);
+        // In a room of a saved game the place stays his, as the match had it.
+        if (slot.ReservedFor is not null)
+            (slot.State, slot.UserId, slot.Ready) = (SlotState.Open, null, false);
+        else
+            slot.Clear(SlotState.Open);
+    }
+
+    /// <summary>
+    /// TheSuperHackers @feature tedovichka 26/12/2026 The host removes a person from his room. The room after it; null when that
+    /// person is not in it, as one who just left by himself.
+    /// </summary>
+    public RoomInfo? Kick(Guid hostId, Guid userId)
+    {
+        lock (_lock)
+        {
+            Room room = RoomOfLocked(hostId);
+            if (room.HostId != hostId)
+                throw new LobbyException("not_host", "Only the host removes a player.");
+            if (userId == hostId)
+                throw new LobbyException("own_kick", "The host leaves the room instead.");
+            if (!_roomOfUser.TryGetValue(userId, out Guid id) || id != room.Id)
+                return null;
+            _roomOfUser.Remove(userId);
+            Vacate(room, userId);
+            return ToInfo(room);
+        }
+    }
+
+    /// <summary>The same for a person whom a player banned, from wherever he did it: null as well when that one is not in a
+    /// room of which he is the host, or its match starts already.</summary>
+    public RoomInfo? KickBanned(Guid ownerId, Guid userId)
+    {
+        lock (_lock)
+        {
+            return _roomOfUser.TryGetValue(ownerId, out Guid id) && _rooms.TryGetValue(id, out Room? room) && room.HostId == ownerId && !room.Starting
+                ? Kick(ownerId, userId) : null;
         }
     }
 

@@ -44,6 +44,7 @@ builder.Services.AddSingleton<PasswordSlots>();
 builder.Services.AddSingleton<Catalog>();
 builder.Services.AddSingleton<GameCatalog>();
 builder.Services.AddSingleton<ChatHistory>();
+builder.Services.AddSingleton<BanList>();
 builder.Services.AddResponseCompression(compression =>
 {
     compression.EnableForHttps = true;
@@ -115,6 +116,7 @@ using (IServiceScope scope = app.Services.CreateScope())
     LobbyDb db = scope.ServiceProvider.GetRequiredService<LobbyDb>();
     db.Database.EnsureCreated();
     db.AddLaterTables();
+    app.Services.GetRequiredService<BanList>().Load(db);
 }
 await app.Services.GetRequiredService<MatchManager>().LoadAsync(app.Services.GetRequiredService<Catalog>());
 

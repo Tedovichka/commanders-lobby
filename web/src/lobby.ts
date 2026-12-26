@@ -3,7 +3,7 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import {
   Channels, HubQuery, Routes,
-  type AuthResponse, type BotDifficulty, type ChatMessage, type CreateRoomRequest, type ErrorResponse, type GameInfo, type GameTicket,
+  type AuthResponse, type BannedPlayer, type BotDifficulty, type ChatMessage, type CreateRoomRequest, type ErrorResponse, type GameInfo, type GameTicket,
   type LobbyState, type MapInfo, type MatchInfo, type MatchPlayerStatus, type MatchResult, type MatchServerStatus, type RegionInfo, type RoomInfo,
   type RecentPlay, type ReplayPage, type RoomSettings, type SavedGameInfo, type ServerCapacity, type SlotChange, type UserProfile, isOpenChannel,
 } from './contracts';
@@ -46,6 +46,8 @@ export interface LobbyView {
   favorites: string[];
   /** The saved games of the player's matches, newest first. */
   saved: SavedGameInfo[];
+  /** The players whom the player banned from his rooms and his chat, the latest first. */
+  bans: BannedPlayer[];
   /** The ticket of a match that starts now, for the engine. */
   starting: GameTicket | null;
   result: MatchResult | null;
@@ -153,7 +155,7 @@ function hubError(error: unknown): LobbyError {
 export class Lobby {
   private view: LobbyView = {
     phase: 'starting', me: null, online: [], rooms: [], matches: [], myRoom: null, activeGame: null, rejoinUntil: 0,
-    servers: null, chat: {}, unread: {}, recent: null, favorites: [], saved: [], starting: null, result: null, awaitingResult: null, notice: '', elsewhere: null,
+    servers: null, chat: {}, unread: {}, recent: null, favorites: [], saved: [], bans: [], starting: null, result: null, awaitingResult: null, notice: '', elsewhere: null,
     maps: [], regions: [], games: [],
   };
   private readonly listeners = new Set<() => void>();
@@ -283,7 +285,7 @@ export class Lobby {
     const hub = this.hub;
     this.hub = null;
     await hub?.stop();
-    this.set({ phase: 'signedOut', notice: '', elsewhere: null, me: null, myRoom: null, activeGame: null, rooms: [], matches: [], chat: {}, unread: {}, recent: null, saved: [], starting: null, result: null, awaitingResult: null });
+    this.set({ phase: 'signedOut', notice: '', elsewhere: null, me: null, myRoom: null, activeGame: null, rooms: [], matches: [], chat: {}, unread: {}, recent: null, saved: [], bans: [], starting: null, result: null, awaitingResult: null });
     this.historyLoaded.clear();
   }
 
@@ -318,6 +320,8 @@ export class Lobby {
       if (this.view.myRoom?.id === roomId)
         this.set({ myRoom: null });
     });
+    // The host removed the player, after RoomClosed took the room from the page.
+    hub.on('RemovedFromRoom', (room: string, banned: boolean) => this.set({ notice: f(banned ? 'Room.WasBanned' : 'Room.WasKicked', room) }));
     hub.on('Chat', (message: ChatMessage) => this.addChat(message));
     hub.on('PresenceChanged', (online: string[]) => this.set({ online }));
     hub.on('MatchesChanged', (matches: MatchInfo[]) => this.set({ matches }));
@@ -421,7 +425,12 @@ export class Lobby {
     void this.loadRecent();
     void this.loadFavorites();
     void this.loadSaved();
+    void this.loadBans();
     // The open channels shown before the link went take the lines they missed.
+    this.reloadChatHistory();
+  }
+
+  private reloadChatHistory() {
     const shown = [...this.historyLoaded];
     this.historyLoaded.clear();
     for (const channel of shown)
@@ -453,6 +462,27 @@ export class Lobby {
   deleteSaved = async (id: string) => {
     await this.invoke<boolean>('DeleteSavedGame', id);
     this.set({ saved: this.view.saved.filter((s) => s.id !== id) });
+  };
+
+  /** The players whom the player banned. */
+  private async loadBans() {
+    try {
+      this.set({ bans: await this.invoke<BannedPlayer[]>('GetBans') });
+    } catch {
+      // A lobby of before them has none.
+    }
+  }
+
+  /** The host removes a player from the room, who may come again. */
+  kick = (userId: string) => this.invoke<boolean>('KickPlayer', userId);
+
+  /** The player bans another one: out of his room, and of all of his rooms and his chat until he takes the ban away. */
+  ban = async (userId: string) => this.set({ bans: await this.invoke<BannedPlayer[]>('BanPlayer', userId) });
+
+  unban = async (userId: string) => {
+    this.set({ bans: await this.invoke<BannedPlayer[]>('UnbanPlayer', userId) });
+    // What he wrote meanwhile did not come: the open channels again.
+    this.reloadChatHistory();
   };
 
   /** The maps the player marked, from his account. */

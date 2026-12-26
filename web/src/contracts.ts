@@ -344,6 +344,9 @@ export interface RecentMatch { game: string; mapId: string; army: Army; color: n
 /** What the player played last, the latest first, one match a map of a game (RecentPlay of the service). */
 export interface RecentPlay { matches: RecentMatch[] }
 
+/** A player whom the player banned from his rooms and his chat (BannedPlayer of the service). */
+export interface BannedPlayer { userId: string; login: string; at: string }
+
 /** Whether a chat channel is one that every player reads: the global one, a language's or a game's. */
 export const isOpenChannel = (channel: string) => channel === 'global' || channel.startsWith('lang:') || channel.startsWith('game:');
 

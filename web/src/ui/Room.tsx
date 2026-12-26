@@ -279,6 +279,30 @@ function QuickBots({ room }: { room: RoomInfo }) {
   );
 }
 
+/**
+ * The host's way to be rid of a player: out of this room, or out of all of his rooms and his chat (the list on the page
+ * of the chat). Words on a computer; a compact page has no room for them beside a name in every language, and shows
+ * the signs (styles.css).
+ */
+function KickAndBan({ userId }: { userId: string }) {
+  return (
+    <span className="slot-out">
+      <button className="btn secondary" aria-label={t('Room.Kick')} title={t('Room.Kick')} onClick={() => void lobby.run(() => lobby.kick(userId))}>
+        <span>{t('Room.Kick')}</span>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8,3 H4 V17 H8" /><path d="M8.5,10 H17 M13.5,6.5 L17,10 L13.5,13.5" />
+        </svg>
+      </button>
+      <button className="btn secondary ban" aria-label={t('Room.Ban')} title={t('Room.Ban')} onClick={() => void lobby.run(() => lobby.ban(userId))}>
+        <span>{t('Room.Ban')}</span>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" /><path d="M5.1,5.1 L14.9,14.9" />
+        </svg>
+      </button>
+    </span>
+  );
+}
+
 function LockIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--text)" strokeWidth="1.5" strokeLinejoin="round" style={{ flex: 'none', opacity: 0.6 }}>
@@ -321,6 +345,7 @@ function SlotRow({ slot, room, map, mine, isHost }: { slot: SlotInfo; room: Room
       <>
         {slot.isHost && <CrownIcon />}<span className="semibold ellipsis">{slot.login}</span>
         {(slot.roundTripMs ?? -1) >= 0 && <span className="faint" style={{ fontSize: 13 }} title={t('Room.RoundTripTip')}>{f('MatchPlayers.Ping', slot.roundTripMs ?? 0)}</span>}
+        {isHost && !mine && slot.userId && <KickAndBan userId={slot.userId} />}
       </>
     );
   } else if (resume && slot.state === SlotState.Open && slot.login) {

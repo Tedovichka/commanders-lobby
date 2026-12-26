@@ -454,6 +454,8 @@ public sealed partial class MatchManager
         public required string Directory { get; init; }
         public required string GameOptions { get; init; }
         public required int ObserverSlot { get; init; }
+        /// <summary>The host of its room; empty for a match of before the bans.</summary>
+        public Guid HostId { get; init; }
         /// <summary>What it runs on, which its tickets carry: see MatchRecord.Build and after. Empty for a match of before them.</summary>
         public string Build { get; init; } = "";
         public string EnginePath { get; init; } = "";
@@ -691,6 +693,7 @@ public sealed partial class MatchManager
                     Directory = match.Directory,
                     GameOptions = match.GameOptions,
                     ObserverSlot = match.ObserverSlot,
+                    HostId = Guid.TryParse(match.Host, out Guid host) ? host : Guid.Empty,
                     Build = match.Build,
                     EnginePath = match.EnginePath,
                     GameIndex = match.GameIndex,
@@ -778,6 +781,7 @@ public sealed partial class MatchManager
                 Directory = Path.GetFullPath(Path.Combine(_options.GameServer.MatchesDirectory, matchId.ToString("N"))),
                 GameOptions = options,
                 ObserverSlot = observerSlot,
+                HostId = room.HostId,
                 Build = _options.Build,
                 EnginePath = CurrentEnginePath(),
                 GameIndex = PinnedIndex(room.Game),
@@ -812,7 +816,7 @@ public sealed partial class MatchManager
                     State = MatchState.Starting, CreatedAt = Now, ServerHost = region.PublicHost, ServerPort = port,
                     GameOptions = options, Directory = match.Directory, ObserverSlot = observerSlot,
                     Build = match.Build, EnginePath = match.EnginePath, GameIndex = match.GameIndex, GameVersion = match.GameVersion,
-                    DataChecksum = match.DataChecksum, ResumedFrom = resume?.MatchId.ToString("N") ?? "",
+                    DataChecksum = match.DataChecksum, ResumedFrom = resume?.MatchId.ToString("N") ?? "", Host = room.HostId.ToString("N"),
                 };
                 foreach (PlayerSetup p in players.Where(p => !p.IsBot))
                 {
@@ -1450,7 +1454,7 @@ public sealed partial class MatchManager
 
     private static bool IsPlayable(ActiveMatch match) => match.State is MatchState.Starting or MatchState.Running or MatchState.Paused;
 
-    public GameTicket Spectate(Guid userId, string login, Guid matchId)
+    public GameTicket Spectate(Guid userId, string login, Guid matchId, Func<Guid, bool>? bannedBy = null)
     {
         lock (_lock)
         {
@@ -1462,6 +1466,9 @@ public sealed partial class MatchManager
             // lets a defeated player observe. One who still plays has his own way back into it.
             if (match.Players.Any(p => p.UserId == userId && !IsOutOf(match, p.UserId, p.Slot)))
                 throw new LobbyException("own_match", "You play in this game.");
+            // One who played in it watches its end, whether the host banned him since or not.
+            if (match.Players.All(p => p.UserId != userId) && bannedBy?.Invoke(match.HostId) == true)
+                throw new LobbyException("banned", "The host banned you.");
             if (match.ObserverSlot < 0)
                 throw new LobbyException("no_spectators", "This game has no room for spectators.");
             string? ticket = match.CanSpectate ? _relay.TicketFor(matchId, userId) : null;

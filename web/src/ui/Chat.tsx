@@ -11,7 +11,8 @@ const time = (at: string) => {
 /** The lines of a channel, scrolled to the newest, as the chats of HomeView and RoomView. */
 export function ChatLines({ channel, times }: { channel: string; times: boolean }) {
   const view = useLobby();
-  const messages = view.chat[channel] ?? [];
+  // The lobby sends none of a player whom this one banned; those that came before the ban go here.
+  const messages = (view.chat[channel] ?? []).filter((m) => !view.bans.some((b) => b.login === m.from));
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = list.current;

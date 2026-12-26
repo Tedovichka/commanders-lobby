@@ -25,10 +25,12 @@ public sealed class LobbyHub : Hub<ILobbyClient>
     private readonly GameCatalog _games;
     private readonly ChatHistory _history;
     private readonly ActiveClients _clients;
+    private readonly BanList _bans;
 
     public LobbyHub(RoomManager rooms, PresenceTracker presence, MatchManager matches, Catalog catalog, IOptions<LobbyOptions> options,
-        LobbyDb db, TimeProvider time, SiteBuild site, GameCatalog games, ChatHistory history, ActiveClients clients)
+        LobbyDb db, TimeProvider time, SiteBuild site, GameCatalog games, ChatHistory history, ActiveClients clients, BanList bans)
     {
+        _bans = bans;
         _clients = clients;
         _site = site;
         _games = games;
@@ -231,26 +233,28 @@ public sealed class LobbyHub : Hub<ILobbyClient>
         if (text.Length is < 1 or > MaxChatLength)
             throw new LobbyException("invalid_message", "A message has 1 to 300 characters.");
         var message = new ChatMessage(channel, MyLogin, text, _time.GetUtcNow());
+        // Nothing that the writer says reaches a player who banned him.
+        IReadOnlyList<Guid> deaf = _bans.OwnersOf(Me);
         // The global channel, a language's and a game's reach everybody: each client shows the ones it has open.
         if (ChatChannels.IsOpen(channel))
         {
             if (!IsKnownOpenChannel(channel))
                 throw new LobbyException("unknown_channel", "There is no such channel.");
             _history.Add(message);
-            await Clients.All.Chat(message);
+            await Clients.AllExcept(_clients.ConnectionsOf(deaf)).Chat(message);
             return true;
         }
         if (ChatChannels.TryParseMatch(channel, out Guid matchId, out bool team))
         {
             IReadOnlyList<Guid> readers = _matches.ChatRecipients(Me, matchId, team);
             // The chat of a match is the active clients' of its readers, as its tickets.
-            await Clients.Clients(_clients.ConnectionsOf(readers)).Chat(message);
+            await Clients.Clients(_clients.ConnectionsOf(readers.Except(deaf))).Chat(message);
             return true;
         }
         RoomInfo? room = _rooms.RoomOf(Me);
         if (room is null || Group(room.Id) != channel)
             throw new LobbyException("not_in_room", "You are not in this room.");
-        await Clients.Group(channel).Chat(message);
+        await Clients.GroupExcept(channel, _clients.ConnectionsOf(deaf)).Chat(message);
         return true;
     });
 
@@ -259,7 +263,9 @@ public sealed class LobbyHub : Hub<ILobbyClient>
     {
         if (channel is null || !ChatChannels.IsOpen(channel) || !IsKnownOpenChannel(channel))
             throw new LobbyException("unknown_channel", "There is no such channel.");
-        return Task.FromResult(_history.Of(channel));
+        var banned = _bans.Of(Me).Select(b => b.Login).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyList<ChatMessage> kept = _history.Of(channel);
+        return Task.FromResult(banned.Count == 0 ? kept : kept.Where(m => !banned.Contains(m.From)).ToList());
     });
 
     /// <summary>The global channel, the channel of a language of the lobby, or of one of its games.</summary>
@@ -359,12 +365,54 @@ public sealed class LobbyHub : Hub<ILobbyClient>
         // Another room is instead of the one the player is in; their own room opens again.
         if (_rooms.RoomOf(Me) is RoomInfo current && current.Id != roomId)
             await LeaveRoomInternal();
-        RoomInfo room = _rooms.Join(Me, MyLogin, roomId, password);
+        RoomInfo room = _rooms.Join(Me, MyLogin, roomId, password, host => _bans.Has(host, Me));
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(room.Id));
         await Clients.Group(Group(room.Id)).RoomChanged(room);
         await Clients.All.RoomsChanged(_rooms.List());
         return room;
     });
+
+    /// <summary>TheSuperHackers @feature tedovichka 26/12/2026 The host removes a player from his room; the player may come again.</summary>
+    public Task<bool> KickPlayer(Guid userId) => Guard(async () =>
+    {
+        if (_rooms.Kick(Me, userId) is not RoomInfo room)
+            return false;
+        await TellRemovedAsync(room, userId, banned: false);
+        return true;
+    });
+
+    /// <summary>The player bans another one (BanList), who goes from the player's room at once; the player's bans after it.</summary>
+    public Task<IReadOnlyList<BannedPlayer>> BanPlayer(Guid userId) => Guard(async () =>
+    {
+        // In the list first: one who comes in again meanwhile is refused.
+        await _bans.AddAsync(_db, Me, userId, _time.GetUtcNow().UtcDateTime);
+        if (_rooms.KickBanned(Me, userId) is RoomInfo room)
+            await TellRemovedAsync(room, userId, banned: true);
+        return _bans.Of(Me);
+    });
+
+    /// <summary>The player takes a ban away; his bans after it.</summary>
+    public Task<IReadOnlyList<BannedPlayer>> UnbanPlayer(Guid userId) => Guard(async () =>
+    {
+        await _bans.RemoveAsync(_db, Me, userId);
+        return _bans.Of(Me);
+    });
+
+    /// <summary>The players whom the player banned, the latest first.</summary>
+    public Task<IReadOnlyList<BannedPlayer>> GetBans() => Guard(() => Task.FromResult(_bans.Of(Me)));
+
+    /// <summary>A player was removed from a room: his client leaves it and says why, and the others see his place free.</summary>
+    private async Task TellRemovedAsync(RoomInfo room, Guid userId, bool banned)
+    {
+        if (_clients.ConnectionOf(userId) is string connection)
+        {
+            await Groups.RemoveFromGroupAsync(connection, Group(room.Id));
+            await Clients.Client(connection).RoomClosed(room.Id);
+            await Clients.Client(connection).RemovedFromRoom(room.Name, banned);
+        }
+        await Clients.Group(Group(room.Id)).RoomChanged(room);
+        await Clients.All.RoomsChanged(_rooms.List());
+    }
 
     public Task<bool> LeaveRoom() => Guard(async () =>
     {
@@ -489,7 +537,7 @@ public sealed class LobbyHub : Hub<ILobbyClient>
     public Task<GameTicket> Spectate(Guid matchId) => Guard(() =>
     {
         RefuseUnlessActive();
-        return Task.FromResult(_matches.Spectate(Me, MyLogin, matchId));
+        return Task.FromResult(_matches.Spectate(Me, MyLogin, matchId, host => _bans.Has(host, Me)));
     });
 
     /// <summary>WATCH of a replay: a game server plays it for this person, who gets the ticket of its spectator.</summary>

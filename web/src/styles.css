@@ -156,6 +156,18 @@ button, input, select { font: inherit; color: inherit; }
 .home { position: absolute; inset: 28px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; }
 .online-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-weight: 600; }
 .online-row .dot { width: 10px; height: 10px; }
+.btn.bans { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.ban-dialog { display: flex; flex-direction: column; width: min(560px, 100%); height: min(640px, 100%); padding: 0; overflow: hidden; }
+.ban-dialog .map-head .h3 { order: 1; flex: 1 1 auto; }
+.ban-dialog .map-close { order: 2; }
+.ban-dialog .map-head .map-search { order: 3; flex: 1 1 100%; }
+.ban-list { flex: 1; min-height: 0; padding: 8px 22px; }
+html.compact .ban-dialog { padding: 0 !important; }
+html.compact .ban-list { padding: 4px 12px; }
+.ban-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--soft-line); font-weight: 600; }
+.ban-row:last-child { border-bottom: 0; }
+.ban-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.ban-row > .btn { flex: none; }
 
 /* Games */
 .games { position: absolute; inset: 28px; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 24px; }
@@ -277,6 +289,13 @@ button, input, select { font: inherit; color: inherit; }
 .slot-row { min-height: 54px; padding: 0 20px; border-bottom: 1px solid var(--soft-line); }
 .slot-row.mine { background: var(--mine); }
 .slot-row:last-child { border-bottom: 0; }
+.slot-out { display: flex; gap: 6px; flex: none; margin-inline-start: auto; }
+.slot-out .btn { height: 32px; padding: 0 10px; font-size: 14px; letter-spacing: 1px; }
+.slot-out .btn.ban { color: var(--bad); }
+.slot-out svg { display: none; }
+html.compact .slot-out .btn.secondary { width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+html.compact .slot-out span { display: none; }
+html.compact .slot-out svg { display: block; }
 .swatch { display: inline-block; width: 22px; height: 22px; border-radius: 3px; }
 .color-select { position: relative; }
 .color-select .swatch { position: absolute; inset-inline-start: 12px; top: 8px; width: 20px; height: 20px; pointer-events: none; }
@@ -695,11 +714,6 @@ html.compact .settings > .row:last-child .btn { height: 48px !important; }
 html.compact .starting .mark-row { gap: 16px; }
 html.compact .starting .name { font-size: 30px; letter-spacing: 3px; }
 html.compact .starting .site { font-size: 14px; letter-spacing: 2px; }
-/* A window held upright has no room for the name beside the mark: it stands under it. */
-@media (max-width: 540px) {
-  .starting .mark-row { flex-direction: column; }
-  .starting .mark-row > .stack { align-items: center; }
-}
 html.compact .loading { padding: 12px; gap: 12px; overflow-y: auto; }
 html.compact .player-cards, html.compact .player-cards.many { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; align-content: start; }
 html.compact .player-card .body, html.compact .player-cards.many .player-card .body { padding: 8px 12px; }
@@ -916,6 +930,9 @@ html.compact .login .column { gap: 20px; }
 
 /* A phone held upright. */
 @media (max-width: 699px) and (min-height: 501px) {
+  /* A phone held upright has no room for the name beside the mark: it stands under it. */
+  html.compact .starting .mark-row { flex-direction: column; }
+  html.compact .starting .mark-row > .stack { align-items: center; }
   /* The bar at the top in two lines: the mark, who is online and who signed in; then the tabs across the screen. */
   html.compact .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); height: auto; padding: 0 8px; overflow: visible; }
   html.compact .topbar .brand { height: 48px; }
@@ -991,6 +1008,8 @@ html.compact .login .column { gap: 20px; }
   html.compact .chat-card { grid-template-columns: 150px minmax(0, 1fr); }
   html.compact .home > .card:last-child { padding: 12px !important; }
   html.compact .home > .card:last-child > .h3 { font-size: 18px !important; margin-bottom: 6px !important; }
+  html.compact .btn.secondary.bans { margin-top: 8px; padding: 0 8px; gap: 6px; font-size: 14px; letter-spacing: .5px; }
+  html.compact .ban-dialog .map-close { order: 4; }
   /* The choice of a map: the sections down its side, the map in hand at the other, the grid between them. */
   html.compact .map-head { flex-wrap: nowrap; }
   html.compact .map-head .h3 { flex: none; font-size: 18px; }

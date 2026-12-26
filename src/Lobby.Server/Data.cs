@@ -72,6 +72,10 @@ public sealed class MatchRecord
     /// game from its start: the saves of the whole chain of resumes go once one of them ends with a result.</summary>
     public string ResumedFrom { get; set; } = "";
 
+    /// <summary>TheSuperHackers @feature tedovichka 26/12/2026 The host of its room (his id, "N"), who lets no one he banned watch
+    /// it (BanList); empty for a match of before the bans.</summary>
+    public string Host { get; set; } = "";
+
     public List<MatchPlayerRecord> Players { get; set; } = new();
 }
 
@@ -150,6 +154,15 @@ public sealed class SavedGameRecord
     public string Defeated { get; set; } = "";
 }
 
+/// <summary>TheSuperHackers @feature tedovichka 26/12/2026 A ban of the player UserId: BannedId, whose login Login is (BanList).</summary>
+public sealed class BanRecord
+{
+    public Guid UserId { get; set; }
+    public Guid BannedId { get; set; }
+    public string Login { get; set; } = "";
+    public DateTime At { get; set; }
+}
+
 /// <summary>
 /// The replay of a game (ReplayStore), its .rep file in the folder of the replays: what the list of the replays shows and
 /// sorts by, taken from the match of the lobby where it has one, else from the replay's own header and the files beside it.
@@ -214,6 +227,7 @@ public sealed class LobbyDb : DbContext
     public DbSet<UserHotkeysRecord> UserHotkeys => Set<UserHotkeysRecord>();
     public DbSet<SavedGameRecord> SavedGames => Set<SavedGameRecord>();
     public DbSet<ReplayRecord> Replays => Set<ReplayRecord>();
+    public DbSet<BanRecord> Bans => Set<BanRecord>();
 
     /// <summary>
     /// The tables that came after the first start of a database, which EnsureCreated does not make in one that exists:
@@ -255,8 +269,9 @@ public sealed class LobbyDb : DbContext
             """);
         Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_SavedGames_MatchId" ON "SavedGames" ("MatchId")""");
         AddReplaysTable();
-        // The game of each match came later too, what it runs on (MatchRecord.Build and after), and the match it went on from.
-        foreach (string column in new[] { "Game", "Build", "EnginePath", "GameIndex", "GameVersion", "DataChecksum", "ResumedFrom" })
+        AddBansTable();
+        // The game of each match came later too, what it runs on (MatchRecord.Build and after), the match it went on from and its host.
+        foreach (string column in new[] { "Game", "Build", "EnginePath", "GameIndex", "GameVersion", "DataChecksum", "ResumedFrom", "Host" })
             AddTextColumn("Matches", column);
     }
 
@@ -292,6 +307,22 @@ public sealed class LobbyDb : DbContext
         // What its playback runs on came after the first replays.
         foreach (string column in new[] { "Build", "DataChecksum", "EnginePath", "GameIndex", "GameVersion" })
             AddTextColumn("Replays", column);
+    }
+
+    /// <summary>The table of the bans, with the types that EnsureCreated gives its columns in a new database.</summary>
+    private void AddBansTable()
+    {
+        bool postgres = Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) == true;
+        (string id, string time) = postgres ? ("uuid", "timestamp with time zone") : ("TEXT", "TEXT");
+        string create = $"""
+            CREATE TABLE IF NOT EXISTS "Bans" (
+                "UserId" {id} NOT NULL,
+                "BannedId" {id} NOT NULL,
+                "Login" TEXT NOT NULL,
+                "At" {time} NOT NULL,
+                CONSTRAINT "PK_Bans" PRIMARY KEY ("UserId", "BannedId"))
+            """;
+        Database.ExecuteSqlRaw(create);
     }
 
     /// <summary>A text column, empty in the rows there are, unless the table has it. The names are the code's own.</summary>
@@ -334,6 +365,7 @@ public sealed class LobbyDb : DbContext
         model.Entity<UserFavoriteMapsRecord>().HasKey(f => f.UserId);
         model.Entity<UserHotkeysRecord>().HasKey(h => h.UserId);
         model.Entity<SavedGameRecord>().HasIndex(g => g.MatchId);
+        model.Entity<BanRecord>().HasKey(b => new { b.UserId, b.BannedId });
         model.Entity<ReplayRecord>(replay =>
         {
             replay.HasKey(r => r.MatchId);
