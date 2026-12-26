@@ -1034,6 +1034,28 @@ public sealed class GoneNodeTests : IClassFixture<GoneNodeLobbyFactory>
         Assert.True(result.ServerFailed);
     }
 
+    // status-gap (2026-12-26): a node that looked at the status file of a game in the moment its game server replaced it told
+    // an age since the year 1601, and the lobby stopped a match that ran well for its silence. Such an age is none: the match
+    // goes on, and ends for silence only once its last status is that old.
+    [Fact]
+    public async Task AnAgeOfCenturiesIsNoSilence()
+    {
+        await using HubConnection node = await NodeAsync("gap");
+        var (hub, matchId, _, ended) = await MatchAsync("GapHost", "Gap");
+        await using HubConnection disposeHost = hub;
+        await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, Running, 0, false) });
+        double since1601 = (DateTime.UtcNow - DateTime.FromFileTimeUtc(0)).TotalSeconds;
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(20));
+        await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, null, since1601, false) });
+        await Task.Delay(Poll);
+        Assert.False(ended.Task.IsCompleted);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(20));
+        await node.InvokeAsync<IReadOnlyList<Guid>>(NodeMethods.ReportStatus, new[] { new NodeGameStatus(matchId, null, since1601, false) });
+        Assert.True((await Wait.ForAsync(ended, 5)).ServerFailed);
+    }
+
     // hot-restart: a node that stops to start again, as for a deploy, says so (NodeMethods.Restarting): its game waits for it
     // NodeGraceSeconds (180 s) once it is gone, past the silence of a game (30 s), and goes on when it is back with it.
     [Fact]

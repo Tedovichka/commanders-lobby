@@ -53,6 +53,8 @@ unit_value() { printf '"%s"' "$(printf '%s' "$1" | sed 's/%/%%/g')"; }
 	printf 'ExecStart="%s/%%i/run-node.sh"\n' "$(printf '%s' "$ROOT" | sed 's/%/%%/g')"
 	# The games run on through a restart of their color, which follows them again by their status files.
 	echo "KillMode=process"
+	# When the memory runs out the kernel ends one process, a playback first: the service and the other games go on.
+	echo "OOMPolicy=continue"
 	echo "Restart=on-failure"
 	echo "RestartSec=5"
 	echo "TimeoutStopFailureMode=abort"

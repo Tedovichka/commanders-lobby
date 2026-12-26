@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Mark } from './Logo';
 
-/** StartingView: the mark, the name and the site in the middle, what happens under them, and what goes with it. */
+/** StartingView: the mark, the name and the site in the middle, what goes with it (the bar of a download) under them, and what happens at the bottom. */
 export function Starting({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <div className="starting">
@@ -15,8 +15,10 @@ export function Starting({ text, children }: { text: string; children?: ReactNod
           <span className="site">COMMANDERS-ONLINE.NET</span>
         </div>
       </div>
-      <p className="faint status">{text}</p>
-      {children && <div style={{ width: 'min(520px, calc(100vw - 32px))', justifySelf: 'center' }}>{children}</div>}
+      <div className="under">
+        {children}
+        <p className="faint status">{text}</p>
+      </div>
     </div>
   );
 }

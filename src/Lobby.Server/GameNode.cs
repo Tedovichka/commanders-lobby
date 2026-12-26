@@ -275,10 +275,13 @@ public sealed class NodeAgent : BackgroundService
         public required Guid Id { get; init; }
         public required int Port { get; init; }
         public required string Directory { get; init; }
-        /// <summary>Null for a game server that ran before this node started: only its status file tells of it.</summary>
+        /// <summary>Null for a game server that ran before this node started and left no note of its process
+        /// (ServerProcesses): only its status file tells of it.</summary>
         public IGameServerProcess? Process { get; set; }
         /// <summary>The time of the status file that the lobby has; a newer one goes out with the next report.</summary>
         public DateTime Reported { get; set; } = DateTime.MinValue;
+        /// <summary>The time of the status file when it was last there, DateTime.MinValue before it was.</summary>
+        public DateTime Written { get; set; } = DateTime.MinValue;
         /// <summary>TheSuperHackers @feature tedovichka 21/12/2026 The game of its server, to start it again from its autosave
         /// when it crashed; null for one that ran before this node started.</summary>
         public GameServerData? Data { get; init; }
@@ -612,7 +615,8 @@ public sealed class NodeAgent : BackgroundService
                 RestartFromAutosave(game);
             // Asked before the status is read, so that the last status of a server that ended goes out.
             bool exited = game.Process?.HasExited == true;
-            DateTime written = File.Exists(game.StatusPath) ? File.GetLastWriteTimeUtc(game.StatusPath) : DateTime.MinValue;
+            // Not there for a moment while the game server replaces it: its age goes on from when it was seen last.
+            DateTime written = game.Written = GameStatus.WrittenAt(game.StatusPath) ?? game.Written;
             string? status = null;
             if (written != DateTime.MinValue && written != game.Reported)
             {
@@ -773,6 +777,9 @@ public sealed class NodeAgent : BackgroundService
                 string configPath = Path.Combine(directory, "server.cfg");
                 File.WriteAllText(configPath, config.ToString());
                 IGameServerProcess process = launcher.Launch(configPath, directory, data);
+                // A playback holds up to 24 copies of its game to go back to: it goes before a match when the memory runs out.
+                if (game.Replay is not null)
+                    ServerProcesses.EndsFirst(process.ProcessId);
                 _games[game.MatchId] = new Game { Id = game.MatchId, Port = port, Directory = directory, Process = process, Data = data,
                     Playback = game.Replay is not null };
             }
@@ -1080,7 +1087,7 @@ public sealed class NodeAgent : BackgroundService
     /// <summary>
     /// Game servers that ran on through a restart of the node, as the service of the node lets them: the
     /// folders of games with a config and a fresh status of a game that is on. The lobby hears of them
-    /// with the hello, and lets go of those it does not follow.
+    /// with the hello, and lets go of those it does not follow. A game server that runs on without writing its status ends.
     /// </summary>
     private void Adopt()
     {
@@ -1091,9 +1098,19 @@ public sealed class NodeAgent : BackgroundService
             if (!Guid.TryParseExact(Path.GetFileName(directory), "N", out Guid matchId))
                 continue;
             string statusPath = Path.Combine(directory, "server.status.json");
-            if (!File.Exists(statusPath) || DateTime.UtcNow - File.GetLastWriteTimeUtc(statusPath) > TimeSpan.FromSeconds(_servers.StatusTimeoutSeconds))
+            IGameServerProcess? process = ServerProcesses.OfGame(directory);
+            // A game that is not taken on here is lost.
+            GameStatus? status = GameStatus.ReadSettled(statusPath, out DateTime? written);
+            if (written is null || DateTime.UtcNow - written > TimeSpan.FromSeconds(_servers.StatusTimeoutSeconds))
+            {
+                if (process is not null)
+                {
+                    _log.LogWarning("The game server of {Match}, {Pid}, was left behind and writes no status: it ends", matchId, process.ProcessId);
+                    process.Kill();
+                }
                 continue;
-            if (GameStatus.TryRead(statusPath) is not GameStatus status || status.GameOver || status.State is "finished" or "abandoned")
+            }
+            if (status is null || status.GameOver || status.State is "finished" or "abandoned")
                 continue;
             int port = 0;
             try
@@ -1107,7 +1124,8 @@ public sealed class NodeAgent : BackgroundService
             if (port == 0)
                 continue;
             lock (_lock)
-                _games[matchId] = new Game { Id = matchId, Port = port, Directory = Path.GetFullPath(directory) };
+                _games[matchId] = new Game { Id = matchId, Port = port, Directory = Path.GetFullPath(directory), Process = process,
+                    Playback = File.Exists(Path.Combine(directory, PlayedReplayFile)) };
             _log.LogInformation("Game {Match} on UDP port {Port} ran on through the restart of the node", matchId, port);
         }
     }

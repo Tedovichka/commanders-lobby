@@ -163,9 +163,9 @@ public static partial class ReplayFolder
     public static bool StillRunning(string directory, TimeSpan statusTimeout)
     {
         string path = Path.Combine(directory, StatusFile);
-        if (!File.Exists(path) || DateTime.UtcNow - File.GetLastWriteTimeUtc(path) > statusTimeout)
-            return false;
-        return GameStatus.TryRead(path) is { GameOver: false } status && status.State is not ("finished" or "abandoned");
+        GameStatus? status = GameStatus.ReadSettled(path, out DateTime? written);
+        return written is not null && DateTime.UtcNow - written <= statusTimeout
+            && status is { GameOver: false } && status.State is not ("finished" or "abandoned");
     }
 
     [GeneratedRegex(@"the game logic steps (\d+) frames a second")]

@@ -77,6 +77,8 @@ mkdir -p "$UNIT_DIR"
 	done
 	# Games run on through a restart or an update of the lobby or the node, which follow them again by their status files.
 	echo "KillMode=process"
+	# When the memory runs out the kernel ends one process, a playback first: the service and the other games go on.
+	echo "OOMPolicy=continue"
 	echo "Restart=on-failure"
 	echo "RestartSec=5"
 	echo

@@ -25,6 +25,11 @@ public sealed class HostTests : IDisposable
             time.sleep(60)
             sys.exit(0)
         path = sys.argv[2]
+        if sys.argv[1] == "--host" and "slow" in sys.argv:
+            # As the host of game servers while it loads: it does not look whether the one that started it is there.
+            open(path + ".loading-%d" % os.getpid(), "w").close()
+            time.sleep(60)
+            sys.exit(0)
         signal.signal(signal.SIGCHLD, signal.SIG_IGN)
         if os.path.exists(path):
             os.unlink(path)
@@ -84,13 +89,21 @@ public sealed class HostTests : IDisposable
         }
     }
 
-    private HostGameServerLauncher Launcher(string hostArguments)
+    private HostGameServerLauncher Launcher(string hostArguments, bool shell = false)
     {
         var options = Options.Create(new LobbyOptions());
         options.Value.GameServer.Command = "python3";
         options.Value.GameServer.Arguments = Path.Combine(_root, "standin.py") + " {config}";
         options.Value.GameServer.HostArguments = Path.Combine(_root, "standin.py") + " " + hostArguments;
         options.Value.GameServer.MatchesDirectory = Path.Combine(_root, "matches");
+        if (shell)
+        {
+            // The host under another process, as under bubblewrap.
+            string script = Path.Combine(_root, "under.sh");
+            File.WriteAllText(script, "python3 \"$@\" &\nwait\n");
+            options.Value.GameServer.Command = "bash";
+            options.Value.GameServer.HostArguments = script + " " + options.Value.GameServer.HostArguments;
+        }
         var processes = new ProcessGameServerLauncher(options, NullLogger<ProcessGameServerLauncher>.Instance);
         return new HostGameServerLauncher(options, processes, NullLogger<HostGameServerLauncher>.Instance);
     }
@@ -365,5 +378,68 @@ public sealed class HostTests : IDisposable
         await Until(() => Log(secondDirectory).Contains("in the host"), "the second game writes its log");
         Assert.False(game.HasExited);
         await launcher.StopAsync(CancellationToken.None);
+    }
+
+    private static bool Runs(int pid)
+    {
+        try
+        {
+            using Process process = Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    // A host that a node left while it loaded stayed for good, with half a gigabyte each: a node that was started again and
+    // again filled its memory with them.
+    [Fact]
+    public async Task AHostThatStillLoadsEndsWithTheService()
+    {
+        using HostGameServerLauncher launcher = Launcher("--host {socket} slow", shell: true);
+        await launcher.StartAsync(CancellationToken.None);
+        string matches = Path.Combine(_root, "matches");
+        string[] Loading() => Directory.Exists(matches) ? Directory.GetFiles(matches, "host.sock.loading-*") : [];
+        await Until(() => Loading().Length == 1, "the host loads");
+        int host = int.Parse(Loading()[0].Split('-')[^1]);
+        _games.Add(host);
+        Assert.True(Runs(host));
+
+        await launcher.StopAsync(CancellationToken.None);
+        await Until(() => !Runs(host), "the host ends with the service that started it");
+    }
+
+    [Fact]
+    public async Task AHostLeftBehindEndsAndItsGameIsFoundAgain()
+    {
+        // The processes are found by /proc.
+        if (!OperatingSystem.IsLinux())
+            return;
+        // The service of before, which the kernel stopped: it told its host nothing.
+        HostGameServerLauncher before = Launcher("--host {socket}", shell: true);
+        await before.StartAsync(CancellationToken.None);
+        await Until(() => before.IsReady, "the host is ready");
+        (string config, string directory) = NewGame();
+        before.Launch(config, directory);
+        int[] games = before.Ask("list").Split(' ').Skip(1).Select(int.Parse).ToArray();
+        _games.AddRange(games);
+        int left = before.HostProcessId;
+        _games.Add(left);
+        await Until(() => Log(directory).Contains("in the host"), "the game writes its log");
+
+        using HostGameServerLauncher after = Launcher("--host {socket}", shell: true);
+        await after.StartAsync(CancellationToken.None);
+        await Until(() => !Runs(left), "the host of before ends");
+        IGameServerProcess? game = ServerProcesses.OfGame(directory);
+        Assert.NotNull(game);
+        Assert.Equal(games.Single(), game.ProcessId);
+        Assert.False(game.HasExited);
+        game.Kill();
+        await Until(() => game.HasExited, "the game of before ends");
+        await before.StopAsync(CancellationToken.None);
+        await after.StopAsync(CancellationToken.None);
+        before.Dispose();
     }
 }

@@ -100,6 +100,8 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
         public required GameServerData Game { get; init; }
         public required string SocketPath { get; init; }
         public required string LogPath { get; init; }
+        /// <summary>The note of its process (ServerProcesses).</summary>
+        public string NotePath => Path.ChangeExtension(LogPath, ".pid");
         public volatile bool Ready;
         public volatile int ProcessId;
         /// <summary>Its runs, from its start on: done once this service stops, or once it gave up.</summary>
@@ -212,6 +214,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
                 if (reply.StartsWith("ok ", StringComparison.Ordinal) && int.TryParse(reply.AsSpan(3), out int pid))
                 {
                     _log.LogInformation("Started game server {Pid} of {Game} in its host with {Config}", pid, game.Id, configPath);
+                    ServerProcesses.Note(Path.Combine(directory, ServerProcesses.NoteFile), pid);
                     return new Fork(pid);
                 }
                 _log.LogWarning("The host of {Game} did not start the game with {Config}: {Reply}", game.Id, configPath, reply);
@@ -279,6 +282,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
     private async Task KeepHostAsync(Host host, CancellationToken stop)
     {
         int failures = 0;
+        EndHostBefore(host);
         while (!stop.IsCancellationRequested)
         {
             bool wasReady = await RunHostAsync(host, stop);
@@ -300,6 +304,22 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Ends the host that an earlier run of this service left behind, as one that the kernel stopped for its memory does: the
+    /// host of a service that did not stop it runs for good, and each holds the memory of the game. Its games run on.
+    /// </summary>
+    private void EndHostBefore(Host host)
+    {
+        int pid = ServerProcesses.Noted(host.NotePath);
+        if (pid == 0)
+            return;
+        var games = new HashSet<int>(Directory.EnumerateDirectories(_folder)
+            .Select(folder => ServerProcesses.Noted(Path.Combine(folder, ServerProcesses.NoteFile))));
+        int ended = ServerProcesses.EndTree(pid, games);
+        _log.LogWarning("The host of game servers of {Game} before this service still ran, {Pid}: {Count} processes ended, its games run on",
+            host.Game.Id, pid, ended);
     }
 
     /// <summary>Runs the host until it goes or this service stops; true if it was ready.</summary>
@@ -372,6 +392,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             if (process.HasExited)
                 exited.TrySetResult();
             host.ProcessId = process.Id;
+            ServerProcesses.Note(host.NotePath, process.Id);
             _log.LogInformation("Started the host of game servers of {Game}: {Pid}", host.Game.Id, process.Id);
             try
             {
@@ -380,8 +401,9 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             }
             catch (OperationCanceledException)
             {
-                // Its games run on without it.
-                process.Kill();
+                // Its games run on without it: it sees that the process that started it went. One that still loads does not
+                // look yet, has no games, and would stay for good with the memory of the game: all of it ends here.
+                process.Kill(entireProcessTree: !wasReady);
             }
             finally
             {
@@ -412,6 +434,8 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
         }
 
         public bool HasExited => _process is null || _process.HasExited;
+
+        public int ProcessId => _process?.Id ?? 0;
 
         public void Kill()
         {

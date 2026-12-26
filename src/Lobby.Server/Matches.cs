@@ -199,6 +199,33 @@ public sealed class GameStatus
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
+    /// <summary>
+    /// When the game server wrote its status file; null while there is none. By one look at the file: the game server removes
+    /// it a moment before it puts the next one in its place, and File.GetLastWriteTimeUtc tells the year 1601 of a file that
+    /// went after File.Exists saw it. A match that ran well was stopped for its silence so.
+    /// </summary>
+    public static DateTime? WrittenAt(string path)
+    {
+        var file = new FileInfo(path);
+        return file.Exists ? file.LastWriteTimeUtc : null;
+    }
+
+    /// <summary>
+    /// The status and when it was written, for one look that decides on a game: looked at again for a moment, as the game
+    /// server may be replacing the file. Both are null without a file.
+    /// </summary>
+    public static GameStatus? ReadSettled(string path, out DateTime? written)
+    {
+        for (int look = 1; ; ++look)
+        {
+            written = WrittenAt(path);
+            GameStatus? status = TryRead(path);
+            if ((written is not null && status is not null) || look == 5)
+                return status;
+            Thread.Sleep(20);
+        }
+    }
+
     public static GameStatus? TryRead(string path)
     {
         try
@@ -292,6 +319,9 @@ public interface IGameServerProcess
 {
     bool HasExited { get; }
     void Kill();
+
+    /// <summary>Its number on this machine; 0 for one elsewhere.</summary>
+    int ProcessId => 0;
 }
 
 public interface IGameServerLauncher
@@ -367,6 +397,7 @@ public sealed class ProcessGameServerLauncher : IGameServerLauncher
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         _log.LogInformation("Started game server {Pid} of {Game} with {Config}", process.Id, game.Id, configPath);
+        ServerProcesses.Note(Path.Combine(directory, ServerProcesses.NoteFile), process.Id);
         return new Handle(process);
     }
 
@@ -380,6 +411,8 @@ public sealed class ProcessGameServerLauncher : IGameServerLauncher
         }
 
         public bool HasExited => _process.HasExited;
+
+        public int ProcessId => _process.Id;
 
         public void Kill()
         {
@@ -478,6 +511,11 @@ public sealed partial class MatchManager
         public string SavesNoted { get; set; } = "";
 
         public string StatusPath => Path.Combine(Directory, "server.status.json");
+
+        private DateTime? _statusSeenAt;
+
+        /// <summary>When the game server here wrote its status, by the last look that found the file (GameStatus.WrittenAt).</summary>
+        public DateTime StatusSeenAt(DateTime now) => (_statusSeenAt = GameStatus.WrittenAt(StatusPath) ?? _statusSeenAt ?? now).Value;
     }
 
     private readonly object _lock = new();
@@ -1044,6 +1082,9 @@ public sealed partial class MatchManager
     public void NodeRestarting(string node) =>
         _log.LogInformation("Node {Node} restarts: its games wait {Seconds} seconds for it", node, _options.GameServer.NodeGraceSeconds);
 
+    /// <summary>No status of a game is three years old: an age beyond that is none.</summary>
+    private const double OldestStatusSeconds = 1e8;
+
     /// <summary>The status of the games of a node, once a second. Comes back with the games the node should let go of.</summary>
     public IReadOnlyList<Guid> NodeReport(string node, IReadOnlyList<NodeGameStatus> games)
     {
@@ -1063,7 +1104,8 @@ public sealed partial class MatchManager
                 }
                 if (game.Status is not null && GameStatus.TryParse(game.Status) is GameStatus status)
                     process.Status = status;
-                if (game.StatusAgeSeconds >= 0)
+                // A node of before GameStatus.WrittenAt may tell an age since the year 1601, of a file it did not find.
+                if (game.StatusAgeSeconds is >= 0 and < OldestStatusSeconds)
                     process.StatusWrittenAt = now - TimeSpan.FromSeconds(game.StatusAgeSeconds);
                 process.HasExited = game.Exited;
             }
@@ -1579,7 +1621,7 @@ public sealed partial class MatchManager
             // The playback of a replay has its own course (Playbacks.cs).
             if (match.IsPlayback)
             {
-                DateTime statusAt = remote?.StatusWrittenAt ?? File.GetLastWriteTimeUtc(match.StatusPath);
+                DateTime statusAt = remote?.StatusWrittenAt ?? match.StatusSeenAt(Now);
                 bool quiet = !(nodeAway && !nodeGone) && Now - statusAt > TimeSpan.FromSeconds(_options.GameServer.StatusTimeoutSeconds);
                 await TendPlaybackAsync(match, status, exited, quiet);
                 continue;
@@ -1623,7 +1665,7 @@ public sealed partial class MatchManager
             await TellOutAsync(match, status);
             // A server that crashed leaves its last status behind, one that hangs stops writing it. A node that is
             // gone stops reporting it.
-            DateTime written = remote?.StatusWrittenAt ?? File.GetLastWriteTimeUtc(match.StatusPath);
+            DateTime written = remote?.StatusWrittenAt ?? match.StatusSeenAt(Now);
             bool silent = !(nodeAway && !nodeGone) && Now - written > TimeSpan.FromSeconds(_options.GameServer.StatusTimeoutSeconds);
             if (exited || silent)
             {

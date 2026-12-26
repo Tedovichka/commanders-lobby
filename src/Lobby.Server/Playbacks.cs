@@ -118,7 +118,9 @@ public sealed partial class MatchManager
 
     /// <summary>
     /// The nodes that play replays of the build and carry the game: those whose own build it is first, then those that keep
-    /// an older release of it; the least busy first among those of a priority. Under the lock.
+    /// an older release of it. A node of a higher priority comes last: it is the small one that takes the matches first
+    /// (NodeHello.Priority), and a playback takes the memory of several. The least busy first among those of a priority.
+    /// Under the lock.
     /// </summary>
     private List<string> PlaybackNodes(string build, string game, bool roomOnly)
     {
@@ -128,7 +130,7 @@ public sealed partial class MatchManager
                 && (SameBuild(n.Build, build) || n.ReplayBuilds?.Any(b => SameBuild(b, build)) == true))
             .Where(n => !roomOnly || games.GetValueOrDefault(n.Name) < n.MaxGames)
             .OrderBy(n => SameBuild(n.Build, build) ? 0 : 1)
-            .ThenByDescending(n => n.Priority)
+            .ThenBy(n => n.Priority)
             .ThenBy(n => (double)games.GetValueOrDefault(n.Name) / Math.Max(1, n.MaxGames))
             .ThenBy(n => n.Name, StringComparer.Ordinal)
             .Select(n => n.Name)

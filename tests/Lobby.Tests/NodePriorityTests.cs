@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Net;
 using Lobby.Contracts;
 using Lobby.Server;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lobby.Tests;
 
@@ -19,7 +21,8 @@ public sealed class NodePriorityTests : IClassFixture<GoneNodeLobbyFactory>
     }
 
     /// <summary>A node in memory that takes every game it is given and notes its own name for each.</summary>
-    private async Task<HubConnection> NodeAsync(string name, int maxGames, int priority, int maxPlayers, ConcurrentQueue<string> started)
+    private async Task<HubConnection> NodeAsync(string name, int maxGames, int priority, int maxPlayers, ConcurrentQueue<string> started,
+        bool replays = false)
     {
         HubConnection node = new TestNodeConnector(_factory).Hub(new Uri(_factory.Server.BaseAddress, NodeRoutes.Hub), NodeLobbyFactory.Key);
         node.On<NodeGame, string?>(NodeMethods.StartGame, _ =>
@@ -29,7 +32,8 @@ public sealed class NodePriorityTests : IClassFixture<GoneNodeLobbyFactory>
         });
         await node.StartAsync();
         NodeWelcome welcome = await node.InvokeAsync<NodeWelcome>(NodeMethods.Hello,
-            new NodeHello(name, "", maxGames, NodeLobbyFactory.Build, Array.Empty<Guid>(), Priority: priority, MaxPlayers: maxPlayers));
+            new NodeHello(name, "", maxGames, NodeLobbyFactory.Build, Array.Empty<Guid>(), Priority: priority, MaxPlayers: maxPlayers,
+                Replays: replays));
         Assert.Null(welcome.Refused);
         return node;
     }
@@ -43,6 +47,32 @@ public sealed class NodePriorityTests : IClassFixture<GoneNodeLobbyFactory>
         await hub.InvokeAsync<RoomInfo>(LobbyMethods.SetBot, 1, BotDifficulty.Easy);
         await hub.InvokeAsync<Guid>(LobbyMethods.StartGame);
         return hub;
+    }
+
+    // A playback takes the memory of several matches: it goes to the main node, not to the small one that takes the matches
+    // first, which it filled up (2026-12-26).
+    [Fact]
+    public async Task APlaybackGoesToTheNodeOfTheLowerPriority()
+    {
+        Guid replayId = Guid.NewGuid();
+        string checksum = _factory.Services.GetRequiredService<GameCatalog>().Default.DataChecksum;
+        byte[] replay = TestReplays.Make(TestReplays.Options(), frames: 2700, end: 1_766_000_090,
+            dataChecksum: checksum.Length == 8 ? uint.Parse(checksum, System.Globalization.NumberStyles.HexNumber) : 0x5678,
+            start: (int)DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds());
+        using (var upload = new HttpRequestMessage(HttpMethod.Post, NodeRoutes.ReplayUrl(replayId))
+            { Content = TestReplays.Form(replay, notes: TestReplays.Notes(NodeLobbyFactory.Build), build: "") })
+        {
+            upload.Headers.Add(NodeRoutes.KeyHeader, NodeLobbyFactory.Key);
+            Assert.Equal(HttpStatusCode.OK, (await _factory.CreateClient().SendAsync(upload)).StatusCode);
+        }
+        var started = new ConcurrentQueue<string>();
+        await using HubConnection near = await NodeAsync("playnear", 10, 1, 0, started, replays: true);
+        await using HubConnection main = await NodeAsync("playmain", 10, 0, 0, started, replays: true);
+        AuthResponse viewer = await _factory.RegisterAsync("PlaybackViewer");
+        await using HubConnection hub = await _factory.ConnectAsync(viewer.Token);
+
+        await hub.InvokeAsync<GameTicket>(LobbyMethods.WatchReplay, replayId);
+        Assert.Equal(new[] { "playmain" }, started);
     }
 
     private static async Task<Dictionary<string, int>> CountAsync(ConcurrentQueue<string> started, int games)
