@@ -231,6 +231,12 @@ public sealed partial class MatchManager
                 string played = Path.Combine(match.Directory, NodeAgent.PlayedReplayFile);
                 File.Copy(replayPath, played, overwrite: true);
                 File.Copy(_replays.NotesPathOf(replayId), played + ".notes", overwrite: true);
+                string keys = played + ReplayKeys.FolderSuffix;
+                foreach (string name in _replays.KeysOf(replayId) ?? [])
+                {
+                    Directory.CreateDirectory(keys);
+                    File.Copy(Path.Combine(_replays.KeyFolderOf(replayId), name), Path.Combine(keys, name), overwrite: true);
+                }
                 string notes = await File.ReadAllTextAsync(played + ".notes");
                 string configPath = Path.Combine(match.Directory, "server.cfg");
                 await File.WriteAllTextAsync(configPath, PlaybackConfig(match) + NodeGameConfig.ReplayLines(played, notes));

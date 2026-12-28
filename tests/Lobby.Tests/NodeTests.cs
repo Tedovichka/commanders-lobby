@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Lobby.Contracts;
@@ -414,6 +415,12 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
         (_, string directory) = launcher.Launches.Single();
         byte[] replay = TestReplays.Make(TestReplays.Options(), frames: 0, end: 0);
         await File.WriteAllBytesAsync(Path.Combine(directory, ReplayFolder.ReplayFile), replay);
+        // The keys of the replay beside it, and what a save that was stopped left.
+        string keys = Path.Combine(directory, ReplayFolder.KeysFolder);
+        Directory.CreateDirectory(keys);
+        await File.WriteAllBytesAsync(Path.Combine(keys, "0000000900-0000000120.key"), [1, 2, 3]);
+        await File.WriteAllBytesAsync(Path.Combine(keys, "0000001800-0000000240.key"), [4, 5]);
+        await File.WriteAllBytesAsync(Path.Combine(keys, "0000002700-0000000360.key.part"), [6]);
         await WriteStatusAsync(directory,
             "{\"state\":\"finished\",\"logicFrame\":2700,\"logicFramesPerSecond\":30,\"gameOver\":true,\"players\":[{\"slot\":0,\"victorious\":true},{\"slot\":1,\"defeated\":true}]}");
 
@@ -430,6 +437,16 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
         Assert.Equal((90, "alpine-assault", "Alpine Assault", false), (sent.Seconds, sent.MapId, sent.MapName, sent.Complete));
         Assert.Equal(new[] { "won", "lost" }, sent.Players.Select(p => p.Result));
         Assert.Equal(replay, await _factory.CreateClient().GetByteArrayAsync(LobbyRoutes.ReplayFileUrl(matchId)));
+        // The keys follow it, and go from the node once the lobby has them.
+        DateTime by = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (Directory.Exists(keys))
+        {
+            Assert.True(DateTime.UtcNow < by, "The keys of the replay did not go to the lobby.");
+            await Task.Delay(50);
+        }
+        ReplayStore store = _factory.Services.GetRequiredService<ReplayStore>();
+        Assert.Equal(["0000000900-0000000120.key", "0000001800-0000000240.key"], store.KeysOf(matchId));
+        Assert.Equal([4, 5], await File.ReadAllBytesAsync(store.KeyPathOf(matchId, "0000001800-0000000240.key")!));
     }
 
     // WATCH of a replay: a node of its build fetches it with its notes, its game server stands at the start until the relay
@@ -450,6 +467,9 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
             upload.Headers.Add(NodeRoutes.KeyHeader, NodeLobbyFactory.Key);
             Assert.Equal(HttpStatusCode.OK, (await _factory.CreateClient().SendAsync(upload)).StatusCode);
         }
+        ReplayStore store = _factory.Services.GetRequiredService<ReplayStore>();
+        foreach (string name in new[] { "0000000900-0000000120.key", "0000001800-0000000240.key" })
+            Assert.True(await store.SaveKeyAsync(replayId, name, new MemoryStream(Encoding.UTF8.GetBytes(name)), CancellationToken.None));
         // Its notes name the build that played it; until a node of that build comes, nobody can watch it.
         async Task<bool> CanWatchAsync() => (await _factory.CreateClient().GetFromJsonAsync<ReplayPage>(LobbyRoutes.Replays + "?limit=100"))!
             .Replays.Single(r => r.MatchId == replayId).CanWatch;
@@ -485,6 +505,16 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
             Assert.EndsWith("logicFramesPerSecond=30\npathSearch=fast\ndeterministic=0\n", config);
             Assert.Equal("0", Line(config, "spectatorDelaySeconds="));
             Assert.DoesNotContain(config.Split('\n'), l => l.StartsWith("slot", StringComparison.Ordinal));
+
+            // The keys of the replay come beside it, whole.
+            string keys = played + ReplayKeys.FolderSuffix;
+            until = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+            while (ReplayKeys.NamesIn(keys).Count < 2)
+            {
+                Assert.True(DateTime.UtcNow < until, "The keys of the replay did not come to the playback.");
+                await Task.Delay(50);
+            }
+            Assert.Equal("0000001800-0000000240.key", await File.ReadAllTextAsync(Path.Combine(keys, "0000001800-0000000240.key")));
 
             // The playback is no match of the lists, and stands until its spectator watches.
             LobbyState state = await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState);
@@ -563,9 +593,11 @@ public sealed class NodeTests : IClassFixture<NodeLobbyFactory>, IDisposable
             await relaying;
             Assert.Contains((Keyframe, 1), await watching);
 
-            // The node sends no replay of a playback when it lets it go.
+            // The node sends no replay of a playback when it lets it go, and the keys that came for it go; the lobby keeps its own.
             agent.Forget(ticket.MatchId);
             await Task.Delay(500);
+            Assert.False(Directory.Exists(keys));
+            Assert.Equal(2, store.KeysOf(replayId)!.Count);
             Assert.DoesNotContain((await _factory.CreateClient().GetFromJsonAsync<ReplayPage>(LobbyRoutes.Replays + "?limit=100"))!.Replays,
                 r => r.MatchId == ticket.MatchId);
             using IServiceScope scope = _factory.Services.CreateScope();

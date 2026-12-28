@@ -513,6 +513,52 @@ public sealed class ReplayTests : IClassFixture<NodeLobbyFactory>
     }
 
     [Fact]
+    public void TheKeysGoCoarseFirstAndEachOnce()
+    {
+        string[] names = Enumerable.Range(0, 77).Select(i => $"{i * 900:D10}-{i:D10}.key").ToArray();
+        string[] order = ReplayKeys.CoarseFirst(names).ToArray();
+        Assert.Equal([names[0], names[32], names[64], names[16], names[48], names[8]], order.Take(6));
+        Assert.Equal(names, order.Order(StringComparer.Ordinal));
+        Assert.Empty(ReplayKeys.CoarseFirst([]));
+        Assert.True(ReplayKeys.IsName("0000000900-0000000120.key"));
+        foreach (string odd in new[] { "", "900-120.key", "0000000900-0000000120.key.part", "../00000900-0000000120.key", "0000000900-0000000120.key\n" })
+            Assert.False(ReplayKeys.IsName(odd), odd);
+    }
+
+    // The keys of a replay (ReplayKeys): only for a replay that the lobby keeps, only from a node and only for one.
+    [Fact]
+    public async Task TheKeysOfAReplayStayBesideItForTheNodesAlone()
+    {
+        const string Name = "0000000900-0000000120.key";
+        async Task<HttpResponseMessage> KeyAsync(HttpMethod method, string path, byte[]? body = null, bool key = true)
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (body is not null)
+                request.Content = new PacedContent(body, 1 << 20);
+            if (key)
+                request.Headers.Add(NodeRoutes.KeyHeader, NodeLobbyFactory.Key);
+            return await _factory.CreateClient().SendAsync(request);
+        }
+        async Task<string> NamesAsync(Guid id) =>
+            string.Join(' ', (await (await KeyAsync(HttpMethod.Get, NodeRoutes.ReplayKeysUrl(id))).Content.ReadFromJsonAsync<string[]>())!);
+        Guid matchId = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Gone, (await KeyAsync(HttpMethod.Get, NodeRoutes.ReplayKeysUrl(matchId))).StatusCode);
+        Assert.Equal(HttpStatusCode.Gone, (await KeyAsync(HttpMethod.Post, NodeRoutes.ReplayKeyUrl(matchId, Name), [1])).StatusCode);
+        await SendAsync(matchId, TestReplays.Form(TestReplays.Make(TestReplays.Options(), 900, 1), notes: TestReplays.Notes("0a1b2c3d")));
+        Assert.Equal("", await NamesAsync(matchId));
+
+        byte[] bytes = Enumerable.Range(0, 100_000).Select(i => (byte)(i % 253)).ToArray();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await KeyAsync(HttpMethod.Post, NodeRoutes.ReplayKeyUrl(matchId, Name), bytes, key: false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await KeyAsync(HttpMethod.Post, NodeRoutes.ReplayKeyUrl(matchId, Name), bytes)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await KeyAsync(HttpMethod.Post, NodeRoutes.ReplayKeyUrl(matchId, "odd.key"), bytes)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await KeyAsync(HttpMethod.Post, NodeRoutes.ReplayKeyUrl(matchId, "0000001800-0000000120.key"), [])).StatusCode);
+        Assert.Equal(Name, await NamesAsync(matchId));
+        Assert.Equal(bytes, await (await KeyAsync(HttpMethod.Get, NodeRoutes.ReplayKeyUrl(matchId, Name))).Content.ReadAsByteArrayAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await KeyAsync(HttpMethod.Get, NodeRoutes.ReplayKeyUrl(matchId, "0000001800-0000000120.key"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await KeyAsync(HttpMethod.Get, NodeRoutes.ReplayKeyUrl(matchId, Name), key: false)).StatusCode);
+    }
+
+    [Fact]
     public async Task TheCommandSendsTheReplaysOfTheFoldersOfANodeAndLeavesOutThoseWithoutOne()
     {
         string root = Path.Combine(Path.GetTempPath(), "lobby-tests", "replay-command-" + Guid.NewGuid().ToString("N"));
@@ -531,6 +577,9 @@ public sealed class ReplayTests : IClassFixture<NodeLobbyFactory>
             File.WriteAllBytes(Path.Combine(games, empty.ToString("N"), ReplayFolder.ReplayFile), []);
             File.WriteAllBytes(Path.Combine(games, running.ToString("N"), ReplayFolder.ReplayFile), TestReplays.Make(TestReplays.Options(), 0, 0));
             File.WriteAllText(Path.Combine(games, running.ToString("N"), ReplayFolder.StatusFile), """{"state":"running","logicFrame":300,"gameOver":false}""");
+            string keys = Path.Combine(games, done.ToString("N"), ReplayFolder.KeysFolder);
+            Directory.CreateDirectory(keys);
+            File.WriteAllBytes(Path.Combine(keys, "0000000900-0000000120.key"), [1, 2, 3]);
             string keyFile = Path.Combine(root, "node-key");
             File.WriteAllText(keyFile, NodeLobbyFactory.Key + "\n");
 
@@ -539,6 +588,8 @@ public sealed class ReplayTests : IClassFixture<NodeLobbyFactory>
                 [ReplayUploader.Switch, "--lobby", _factory.Server.BaseAddress.ToString(), "--key-file", keyFile, games], output, _factory.CreateClient());
             Assert.Equal(0, code);
             Assert.Contains("1 still running, 1 stored, 2 without a replay", output.ToString());
+            Assert.Contains("1 keys stored", output.ToString());
+            Assert.Single(_factory.Services.GetRequiredService<ReplayStore>().KeysOf(done)!);
             ReplayInfo info = (await ListAsync("?limit=100")).Replays.Single(r => r.MatchId == done);
             Assert.Equal(50, info.Seconds);
             Assert.DoesNotContain((await ListAsync("?limit=100")).Replays, r => r.MatchId == running);

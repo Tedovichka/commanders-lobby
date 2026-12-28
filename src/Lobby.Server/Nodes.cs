@@ -30,6 +30,10 @@ public static class NodeRoutes
     public const string Replay = "/node/replay/{matchId:guid}";
     /// <summary>The notes of a replay that the lobby keeps (ReplayNotes of the engine), for a node that plays it.</summary>
     public const string ReplayNotes = "/node/replay/{matchId:guid}/notes";
+    /// <summary>The names of the keys of a replay that the lobby keeps (ReplayKeys), as a JSON list; 410 for a replay it does not keep.</summary>
+    public const string ReplayKeys = "/node/replay/{matchId:guid}/keys";
+    /// <summary>One key of a replay: a GET for a node that plays it, a POST from the node that ran its match.</summary>
+    public const string ReplayKey = "/node/replay/{matchId:guid}/keys/{name}";
     /// <summary>The builds that the replays of WATCH need, a line each: a node keeps their releases (node-release.sh gc).</summary>
     public const string ReplayBuilds = "/node/replay-builds";
     /// <summary>Every request of a node carries one of the node keys of the lobby in this header.</summary>
@@ -44,6 +48,10 @@ public static class NodeRoutes
     public static string ReplayUrl(Guid matchId) => $"/node/replay/{matchId:N}";
 
     public static string ReplayNotesUrl(Guid matchId) => $"/node/replay/{matchId:N}/notes";
+
+    public static string ReplayKeysUrl(Guid matchId) => $"/node/replay/{matchId:N}/keys";
+
+    public static string ReplayKeyUrl(Guid matchId, string name) => $"/node/replay/{matchId:N}/keys/{name}";
 }
 
 /// <summary>

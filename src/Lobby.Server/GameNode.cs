@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Lobby.Contracts;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
@@ -732,6 +733,7 @@ public sealed class NodeAgent : BackgroundService
             // The playback of a replay: the replay and its notes from the lobby into the folder of the game.
             string replayLines = game.Replay is Guid replay ? await FetchReplayAsync(replay, directory) : "";
             int port;
+            Game started;
             lock (_lock)
             {
                 if (_games.ContainsKey(game.MatchId))
@@ -780,9 +782,11 @@ public sealed class NodeAgent : BackgroundService
                 // A playback holds up to 24 copies of its game to go back to: it goes before a match when the memory runs out.
                 if (game.Replay is not null)
                     ServerProcesses.EndsFirst(process.ProcessId);
-                _games[game.MatchId] = new Game { Id = game.MatchId, Port = port, Directory = directory, Process = process, Data = data,
+                started = _games[game.MatchId] = new Game { Id = game.MatchId, Port = port, Directory = directory, Process = process, Data = data,
                     Playback = game.Replay is not null };
             }
+            if (game.Replay is Guid played)
+                _ = FetchKeysAsync(played, started);
             _log.LogInformation("Game {Match} of {Game} on UDP port {Port}", game.MatchId, game.Game, port);
             return null;
         }
@@ -919,8 +923,7 @@ public sealed class NodeAgent : BackgroundService
         {
         }
         _log.LogInformation("Game {Match} let go", matchId);
-        if (!game.Playback)
-            _ = SendReplayAsync(game);
+        _ = game.Playback ? DropPlayedKeysAsync(game) : SendReplayAsync(game);
     }
 
     /// <summary>The stop of the node, which ends the waits between the tries of a replay.</summary>
@@ -954,6 +957,7 @@ public sealed class NodeAgent : BackgroundService
                 if (outcome is ReplayUploader.Outcome.Stored or ReplayUploader.Outcome.Kept)
                 {
                     _log.LogInformation("The replay of game {Match} went to the lobby, {Size} bytes", game.Id, files.Size);
+                    await SendKeysAsync(game);
                     return;
                 }
                 if (outcome == ReplayUploader.Outcome.Refused)
@@ -975,6 +979,70 @@ public sealed class NodeAgent : BackgroundService
         finally
         {
             Interlocked.Decrement(ref _replaysSending);
+        }
+    }
+
+    /// <summary>What the keys of the replays take of the line of the node, which its games share.</summary>
+    private const long KeyBytesPerSecond = 1 << 20;
+
+    /// <summary>
+    /// The keys of a replay that the lobby has (ReplayKeys) go to it after the replay, slowly, with the same tries. They go
+    /// from the folder of the game once the lobby has them, or keeps no such replay.
+    /// </summary>
+    private async Task SendKeysAsync(Game game)
+    {
+        string folder = Path.Combine(game.Directory, ReplayFolder.KeysFolder);
+        int count = ReplayKeys.NamesIn(folder).Count;
+        if (count == 0)
+            return;
+        foreach (TimeSpan wait in ReplayUploader.Tries)
+        {
+            if (wait > TimeSpan.Zero)
+                await Task.Delay(wait, _stop);
+            ReplayUploader.Outcome outcome = await ReplayKeys.UploadAsync(_connector.Http, _lobby, _key, game.Id, folder, KeyBytesPerSecond, _stop);
+            if (outcome == ReplayUploader.Outcome.Failed)
+                continue;
+            _log.LogInformation("The {Count} keys of the replay of game {Match}: {Outcome}", count, game.Id, outcome);
+            if (outcome != ReplayUploader.Outcome.Refused)
+                ReplayKeys.Drop(folder);
+            return;
+        }
+        _log.LogWarning("The keys of the replay of game {Match} did not reach the lobby", game.Id);
+    }
+
+    /// <summary>The keys of a replay come while it plays already: its game server looks for them at every seek.</summary>
+    private async Task FetchKeysAsync(Guid replay, Game game)
+    {
+        bool Wanted()
+        {
+            lock (_lock)
+                return _games.GetValueOrDefault(game.Id) == game;
+        }
+        try
+        {
+            int count = await ReplayKeys.FetchAsync(_connector.Http, _lobby, _key, replay, PlayedKeysFolder(game.Directory), Wanted, _stop);
+            _log.LogInformation("Playback {Match}: {Count} keys of the replay {Replay}", game.Id, count, replay);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or UnauthorizedAccessException or JsonException or OperationCanceledException)
+        {
+            _log.LogWarning("Playback {Match} is without some keys of its replay: {Error}", game.Id, exception.Message);
+        }
+    }
+
+    private static string PlayedKeysFolder(string directory) => Path.Combine(directory, PlayedReplayFile + ReplayKeys.FolderSuffix);
+
+    /// <summary>The keys that a playback fetched go once its game server is gone: the lobby has them.</summary>
+    private async Task DropPlayedKeysAsync(Game game)
+    {
+        try
+        {
+            for (int i = 0; i < 50 && game.Process is { HasExited: false }; ++i)
+                await Task.Delay(200, _stop);
+            ReplayKeys.Drop(PlayedKeysFolder(game.Directory));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException or InvalidOperationException)
+        {
+            _log.LogWarning("The keys of the playback {Match} stay in its folder: {Error}", game.Id, exception.Message);
         }
     }
 

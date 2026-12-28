@@ -133,6 +133,7 @@ public static partial class ReplayFolder
 {
     public const string ReplayFile = "server.cfg.rep";
     public const string NotesFile = "server.cfg.rep.notes";
+    public const string KeysFolder = ReplayFile + ReplayKeys.FolderSuffix;
     public const string StatusFile = "server.status.json";
     public const string ConfigFile = "server.cfg";
     public const string LogFile = "server.cfg.log";
@@ -485,6 +486,79 @@ public sealed class ReplayStore
 
     public bool HasNotes(Guid matchId) => File.Exists(NotesPathOf(matchId));
 
+    /// <summary>The folder of the keys beside a replay (ReplayKeys).</summary>
+    public string KeyFolderOf(Guid matchId) => Path.Combine(Folder, matchId.ToString("N") + ReplayKeys.FolderSuffix);
+
+    /// <summary>The names of the keys of a replay; null for a replay this lobby does not keep, or keeps no keys of.</summary>
+    public IReadOnlyList<string>? KeysOf(Guid matchId) =>
+        _options.Value.Replays.KeysMaxBytes > 0 && File.Exists(PathOf(matchId)) ? ReplayKeys.NamesIn(KeyFolderOf(matchId)) : null;
+
+    /// <summary>The file of a key of a replay; null when it has none of the name.</summary>
+    public string? KeyPathOf(Guid matchId, string name)
+    {
+        string path = Path.Combine(KeyFolderOf(matchId), name);
+        return ReplayKeys.IsName(name) && File.Exists(path) ? path : null;
+    }
+
+    /// <summary>
+    /// Keeps a key of a replay that the lobby keeps. False for another one. Throws InvalidDataException for a name that is
+    /// none of a key, for an empty or a too large one, and for one too many.
+    /// </summary>
+    public async Task<bool> SaveKeyAsync(Guid matchId, string name, Stream key, CancellationToken cancel)
+    {
+        if (!ReplayKeys.IsName(name))
+            throw new InvalidDataException("That is no name of a key.");
+        if (KeysOf(matchId) is not IReadOnlyList<string> there)
+            return false;
+        if (there.Count >= ReplayKeys.MaxKeys && !there.Contains(name))
+            throw new InvalidDataException($"A replay has {ReplayKeys.MaxKeys} keys at most.");
+        string folder = KeyFolderOf(matchId);
+        if (there.Count == 0)
+            PruneKeys(matchId);
+        Directory.CreateDirectory(folder);
+        string part = Path.Combine(folder, $"{name}.{Guid.NewGuid():N}.part");
+        try
+        {
+            await using (var target = new FileStream(part, FileMode.CreateNew, FileAccess.Write))
+            {
+                await key.CopyToAsync(target, cancel);
+                if (target.Length is 0 or > ReplayKeys.MaxKeyBytes)
+                    throw new InvalidDataException($"A key has 1 to {ReplayKeys.MaxKeyBytes} bytes.");
+            }
+            File.Move(part, Path.Combine(folder, name), overwrite: true);
+            return true;
+        }
+        finally
+        {
+            File.Delete(part);
+        }
+    }
+
+    /// <summary>Makes room for the keys of a replay: those of the oldest replays go while all take more than KeysMaxBytes.</summary>
+    private void PruneKeys(Guid coming)
+    {
+        try
+        {
+            var folders = new DirectoryInfo(Folder).EnumerateDirectories("*" + ReplayKeys.FolderSuffix)
+                .Where(d => Guid.TryParseExact(Path.GetFileNameWithoutExtension(d.Name), "N", out Guid id) && id != coming)
+                .Select(d => (d.FullName, Time: d.LastWriteTimeUtc, Bytes: d.EnumerateFiles().Sum(f => f.Length)))
+                .OrderBy(d => d.Time).ToList();
+            long bytes = folders.Sum(f => f.Bytes);
+            foreach (var folder in folders)
+            {
+                if (bytes <= _options.Value.Replays.KeysMaxBytes)
+                    break;
+                ReplayKeys.Drop(folder.FullName);
+                bytes -= folder.Bytes;
+                _log.LogInformation("The keys of the replay {Replay} went, to make room: {Bytes} bytes", Path.GetFileNameWithoutExtension(folder.FullName), folder.Bytes);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning("Could not make room for the keys of the replays: {Error}", exception.Message);
+        }
+    }
+
     /// <summary>
     /// Keeps the replay of a game, with its notes, unless the one it has is as good. Throws InvalidDataException for bytes that
     /// are no replay, or more than MaxBytes, or notes of more than MaxNotesBytes.
@@ -676,6 +750,11 @@ public static class ReplayEndpoints
             await store.FindAsync(matchId, context.RequestAborted) is (_, string path) ? Results.File(path, "application/octet-stream") : Results.NotFound());
         app.MapGet(NodeRoutes.ReplayNotes, (Guid matchId, ReplayStore store) =>
             store.HasNotes(matchId) ? Results.File(store.NotesPathOf(matchId), "text/plain") : Results.NotFound());
+        app.MapGet(NodeRoutes.ReplayKeys, (Guid matchId, ReplayStore store) =>
+            store.KeysOf(matchId) is IReadOnlyList<string> names ? Results.Ok(names) : Results.StatusCode(StatusCodes.Status410Gone));
+        app.MapGet(NodeRoutes.ReplayKey, (Guid matchId, string name, ReplayStore store) =>
+            store.KeyPathOf(matchId, name) is string path ? Results.File(path, "application/octet-stream") : Results.NotFound());
+        app.MapPost(NodeRoutes.ReplayKey, ReceiveKeyAsync);
         app.MapGet(NodeRoutes.ReplayBuilds, async (MatchManager matches, HttpContext context) =>
             Results.Text(string.Concat((await matches.ReplayBuildsAsync(context.RequestAborted)).Select(b => b + "\n")), "text/plain"));
     }
@@ -717,6 +796,25 @@ public static class ReplayEndpoints
         string map = new(record.MapName.Select(c => char.IsControl(c) || "<>:\"/\\|?*".Contains(c) ? '_' : c).ToArray());
         string name = string.Create(CultureInfo.InvariantCulture, $"{record.PlayedAt:yyyy-MM-dd HH-mm}") + (map.Trim().Length > 0 ? " " + map.Trim() : "");
         return name + ".rep";
+    }
+
+    private static async Task<IResult> ReceiveKeyAsync(Guid matchId, string name, HttpContext context, ReplayStore store)
+    {
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            limit.MaxRequestBodySize = ReplayKeys.MaxKeyBytes;
+        try
+        {
+            return await store.SaveKeyAsync(matchId, name, context.Request.Body, context.RequestAborted)
+                ? Results.NoContent() : Results.StatusCode(StatusCodes.Status410Gone);
+        }
+        catch (InvalidDataException exception)
+        {
+            return Error(StatusCodes.Status400BadRequest, "invalid_key", exception.Message);
+        }
+        catch (BadHttpRequestException exception)
+        {
+            return Error(exception.StatusCode, "invalid_key", "The key is too large, or did not come whole.");
+        }
     }
 
     private static async Task<IResult> ReceiveAsync(Guid matchId, HttpContext context, ReplayStore store)
@@ -901,7 +999,16 @@ public static class ReplayUploader
             }
             Outcome outcome = await UploadAsync(http, lobby, key, matchId, files, CancellationToken.None);
             Count(outcome.ToString().ToLowerInvariant());
-            output.WriteLine($"{matchId:N}: {outcome.ToString().ToLowerInvariant()}, {files.Size} bytes");
+            string keyFolder = Path.Combine(directory, ReplayFolder.KeysFolder);
+            string keys = "";
+            if (outcome is Outcome.Stored or Outcome.Kept && ReplayKeys.NamesIn(keyFolder).Count is > 0 and int count)
+            {
+                Outcome sent = await ReplayKeys.UploadAsync(http, lobby, key, matchId, keyFolder, 0, CancellationToken.None);
+                keys = $", {count} keys {sent.ToString().ToLowerInvariant()}";
+                if (sent == Outcome.Failed)
+                    Count("failed");
+            }
+            output.WriteLine($"{matchId:N}: {outcome.ToString().ToLowerInvariant()}, {files.Size} bytes{keys}");
         }
         output.WriteLine(string.Join(", ", counts.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => $"{c.Value} {c.Key}")));
         return counts.ContainsKey("failed") ? 1 : 0;

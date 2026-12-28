@@ -56,11 +56,12 @@ public sealed class BroadcastTests : IClassFixture<LobbyFactory>
         await firstBody.WriteAsync(Concat(Record(Hello, 1, 30, 0), Record(Frame, 0), Record(Keyframe, 1), Record(Frame, 2), Record(Frame, 3)));
         await Task.Delay(TimeSpan.FromMilliseconds(1600));
         await firstBody.WriteAsync(Concat(Record(Keyframe, 3), Record(Frame, 4)));
-        // The connection breaks; the game server connects again and starts a new chain with a keyframe.
+        // The connection breaks; the game server connects again and starts a new chain with a keyframe. Its events before
+        // that go on, a frame of no snapshot and one event.
         await firstBody.CompleteAsync();
         await first;
         (Task second, PipeWriter secondBody) = Upload(relay, matchId, token);
-        await secondBody.WriteAsync(Concat(Record(Hello, 1, 30, 0), Record(Frame, 9), Record(Keyframe, 5), Record(Frame, 6), Record(End, 1)));
+        await secondBody.WriteAsync(Concat(Record(Hello, 1, 30, 0), Record(Frame, 9), Record(Frame, 8, 0, 1, 1, 7), Record(Frame, 9, 2, 1, 0, 0), Record(Keyframe, 5), Record(Frame, 6), Record(End, 1)));
         await secondBody.CompleteAsync();
         await second;
 
@@ -72,7 +73,7 @@ public sealed class BroadcastTests : IClassFixture<LobbyFactory>
         Assert.Contains(watched.Records, r => r.Kind == Countdown);
         // A spectator in the stream skips the keyframes after the first, but not one that starts a new chain.
         var shown = watched.Records.Where(r => r.Kind is Keyframe or Frame or End).ToList();
-        Assert.Equal(new[] { (Keyframe, 1), (Frame, 2), (Frame, 3), (Frame, 4), (Keyframe, 5), (Frame, 6), (End, 1) },
+        Assert.Equal(new[] { (Keyframe, 1), (Frame, 2), (Frame, 3), (Frame, 4), (Frame, 8), (Keyframe, 5), (Frame, 6), (End, 1) },
             shown.Select(r => (r.Kind, (int)r.Body[0])));
         // The keyframe went out 1.3 seconds after the spectator came, and showed a second later, not before.
         Assert.True(shown[0].At >= TimeSpan.FromMilliseconds(2200), $"the keyframe came after {shown[0].At}");

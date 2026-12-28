@@ -136,6 +136,10 @@ public sealed class ReplayOptions
     /// <summary>The bytes of one replay at most; a node that sends more is refused.</summary>
     public long MaxBytes { get; set; } = 64L << 20;
 
+    /// <summary>The keys of all replays (ReplayKeys), with which WATCH goes to another moment at once, take so many bytes at
+    /// most: those of the oldest replays go first. About 30 MB for half an hour of a game. 0: none are kept.</summary>
+    public long KeysMaxBytes { get; set; } = 40L << 30;
+
     /// <summary>The replays that game servers play for spectators at once (WATCH); each takes a game server as a match does.
     /// 0: none.</summary>
     public int MaxPlaybacks { get; set; } = 4;

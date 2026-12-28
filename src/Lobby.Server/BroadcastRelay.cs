@@ -254,8 +254,9 @@ public sealed class BroadcastRelay
                         hello = true;
                         continue;
                     }
-                    // Frames before the first keyframe of a connection have nothing to build on.
-                    if (kind == Keyframe || (!chainStart && kind is Frame or End))
+                    // Frames before the first keyframe of a connection have nothing to build on, but events alone build on
+                    // nothing: a playback that seeks says with them how far it is.
+                    if (kind == Keyframe || (!chainStart && kind is Frame or End) || (kind == Frame && IsEventsOnly(record)))
                     {
                         Append(broadcast, kind, kind == Keyframe && chainStart, record);
                         chainStart = chainStart && kind != Keyframe;
@@ -494,6 +495,10 @@ public sealed class BroadcastRelay
         buffer = buffer.Slice(4 + size);
         return true;
     }
+
+    /// <summary>A frame without a snapshot: its number, a snapshot of 0 bytes, then its events.</summary>
+    private static bool IsEventsOnly(byte[] record) =>
+        ReadVarint(record, BroadcastHeader, out int next) >= 0 && ReadVarint(record, next, out _) == 0;
 
     private static long ReadVarint(byte[] data, int offset, out int next)
     {
