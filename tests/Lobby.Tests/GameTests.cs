@@ -367,6 +367,7 @@ public sealed class RoomGameTests : IClassFixture<LobbyFactory>
         // The picture of each, by its file name among the web lobby's.
         Assert.Equal("contra.png", contra.Icon);
         Assert.Equal("community-patch.png", cp.Icon);
+        Assert.Equal("generals.png", games.Single(g => g.Id == "generals").Icon);
         await first.InvokeAsync<bool>(LobbyMethods.LeaveRoom);
         await second.InvokeAsync<bool>(LobbyMethods.LeaveRoom);
     }

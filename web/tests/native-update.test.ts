@@ -49,6 +49,16 @@ test('an app of another version than the site with no word of an update is old: 
   assert.equal(downloadUrl('linux', site, { linux: { file: 'old.tar.gz' } }), `${site}/download/old.tar.gz`);
 });
 
+test('the app for Android is told of the APK of the site when it is of another version, or of before the versions', () => {
+  const url = downloadUrl('android', site, { android: { file: 'android/CommandersOnline.apk', sha256: 'b3b892267b3ae3bf8231' } });
+  assert.deepEqual(shellUpdateOf(3, null, url, '', '9a1b2c3d', 'android'), { status: 'old', version: '9a1b2c3d', url });
+  assert.deepEqual(shellUpdateOf(3, null, url, '7f45765a', '9a1b2c3d', 'android'), { status: 'old', version: '9a1b2c3d', url });
+  assert.equal(shellUpdateOf(3, null, url, '9a1b2c3d', '9a1b2c3d', 'android'), null);
+  // Without the index nothing is known of the site's version, and another system without a version says nothing.
+  assert.equal(shellUpdateOf(3, null, url, '', undefined, 'android'), null);
+  assert.equal(shellUpdateOf(3, null, url, '', '9a1b2c3d', 'windows'), null);
+});
+
 test('the Mac app, whose shell says macos, is told of the Mac file of the index; each file with the start of its sha256', () => {
   const full = {
     version: '9a1b2c3d',

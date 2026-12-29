@@ -70,7 +70,8 @@
     "source": { "label": "Generals comes with Zero Hour on Steam", "url": "https://store.steampowered.com/app/2732960/" },
     "needs": "Plays from the Generals files of your game folder (ZH_Generals on Steam), with a few small files of ours.",
     "armies": [ { "template": 2, "name": "USA" }, { "template": 3, "name": "China" }, { "template": 4, "name": "GLA" } ],
-    "colors": { "background": "#1F2420", "border": "#4A5A44", "text": "#CFD8C8", "swatch": "#8FA67E", "tile": "#2C342A", "tileText": "#E6EDE0" }
+    "colors": { "background": "#1F2420", "border": "#4A5A44", "text": "#CFD8C8", "swatch": "#8FA67E", "tile": "#2C342A", "tileText": "#E6EDE0" },
+    "icon": "generals.png"
   },
   {
     "id": "tedovichka-patch",

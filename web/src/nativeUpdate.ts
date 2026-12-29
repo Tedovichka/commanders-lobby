@@ -78,15 +78,16 @@ export function sameCommit(a: string, b: string): boolean {
 /**
  * What the lobby shows of the app's version: nothing while it is the site's. An update that waits or failed is the
  * shell's word; an app of another version than the site's with no word of an update did not update itself at its start
- * (the bundle for Linux of an app of before is under a key it does not read): it is old.
+ * (the bundle for Linux of an app of before is under a key it does not read): it is old. So is the app for Android that names
+ * no version: it names one since 28 December 2026, and the apps of before played an engine of their own without a word of it.
  */
 export function shellUpdateOf(bridgeVersion: number, event: ShellUpdateEvent | null | undefined, url: string,
-  shellVersion?: string, siteVersion?: string): ShellUpdate | null {
+  shellVersion?: string, siteVersion?: string, platform?: string): ShellUpdate | null {
   if (bridgeVersion < SELF_UPDATE_BRIDGE)
     return { status: 'old', url };
   if (event?.status === 'later' || event?.status === 'failed')
     return { status: event.status, version: event.version, url: event.url || url };
-  if (shellVersion && siteVersion && !sameCommit(shellVersion, siteVersion))
+  if (siteVersion && (shellVersion ? !sameCommit(shellVersion, siteVersion) : platform === 'android'))
     return { status: 'old', version: siteVersion, url };
   return null;
 }

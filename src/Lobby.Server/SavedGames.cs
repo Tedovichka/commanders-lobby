@@ -140,7 +140,7 @@ public static class SavedGames
     {
         List<Guid> matches = await db.MatchPlayers.Where(p => p.UserId == userId).Select(p => p.MatchId).ToListAsync();
         List<SavedGameRecord> saves = (await db.SavedGames.Where(g => matches.Contains(g.MatchId)).ToListAsync())
-            .Where(g => !running.Contains(g.MatchId)).OrderByDescending(g => g.SavedAt).Take(Listed).ToList();
+            .Where(g => !running.Contains(g.MatchId)).OrderByDescending(g => g.SavedAt).ThenByDescending(g => g.LogicFrame).Take(Listed).ToList();
         var ids = saves.Select(g => g.MatchId).Distinct().ToList();
         Dictionary<Guid, MatchRecord> records = await db.Matches.Include(m => m.Players).Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id);
         var list = new List<SavedGameInfo>();

@@ -241,6 +241,20 @@ public sealed class SavedGameTests : IClassFixture<LobbyFactory>
         return db.SavedGames.Where(g => matches.Contains(g.MatchId)).ToList();
     }
 
+    // Save game and Save and exit within one second: the later save is listed first all the same.
+    [Fact]
+    public async Task SavesOfOneSecondAreListedByTheirFrame()
+    {
+        AuthResponse host = await _factory.RegisterAsync("SameSecond");
+        await using HubConnection hub = await _factory.ConnectAsync(host.Token);
+        var (_, directory, _) = await SoloAsync(hub, "SameSecond");
+        await EndAsync(hub, directory, false,
+            Save("save-395.sav", "manual", 395, 1766300400, slot: 0) + "," + Save("save-431.sav", "manual", 431, 1766300400, slot: 0), "save-431");
+        IReadOnlyList<SavedGameInfo> saves = await SavedAsync(hub, l => l.Count == 2);
+        long[] frames = saves.Select(s => SavesOf(s.MatchId).Single(r => r.Id == s.Id).LogicFrame).ToArray();
+        Assert.Equal(new[] { 431L, 395L }, frames);
+    }
+
     // A match saved and exited, played on from its save to a result: no save of it stays, nor of the one played on, manual or auto.
     [Fact]
     public async Task AResumedMatchThatEndsWithAResultTakesTheSavesOfItsChain()
