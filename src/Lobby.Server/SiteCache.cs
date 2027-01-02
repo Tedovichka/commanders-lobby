@@ -5,7 +5,8 @@ namespace Lobby.Server;
 
 /// <summary>
 /// How long the browsers keep the files of the site. Those whose address names their version never change: the engine
-/// page of a commit (/engine/&lt;commit&gt;/), the scripts of a build of the web lobby (/app/assets/, named by their hash), and
+/// page of a commit (/engine/&lt;commit&gt;/) and that of a game with an engine of its own (/engine/&lt;engine&gt;-&lt;hash&gt;/),
+/// the scripts of a build of the web lobby (/app/assets/, named by their hash), and
 /// an archive of the Community Patch asked for with the hash of its content (?v=, as patch/index.json names them). They
 /// are kept for a year without asking again: a page loaded again takes them from the browser instead of the 45 MB of
 /// the patch and the engine, whose ETag Cloudflare weakens when it compresses, so that asking again downloaded them whole.
@@ -45,7 +46,7 @@ public static partial class SiteCache
             && (path.EndsWith(".big", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".ani", StringComparison.OrdinalIgnoreCase)))
         || ModArchive().IsMatch(path);
 
-    [GeneratedRegex("^/engine/[0-9a-f]{7,40}/")]
+    [GeneratedRegex("^/engine/(?:[a-z][a-z0-9]*-)?[0-9a-f]{7,40}/")]
     private static partial Regex EnginePage();
 
     [GeneratedRegex("^/mods/[a-z0-9-]+/[^/]+/[^/]+\\.big$", RegexOptions.IgnoreCase)]

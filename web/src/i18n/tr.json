@@ -542,6 +542,7 @@
  "Mods.UpdateNote": "{0} için yeni bir sürüm çıktı: odaları bu sürümü ister ve yalnızca değişen arşivleri iner.",
  "Mods.Update": "GÜNCELLE · EN FAZLA {0}",
  "Mods.Unsupported": "Modlar için Chrome, Edge ya da Opera veya bir ayarı açılmış Brave gerekir: modlar oyun klasörünüzde saklanır ve bu tarayıcı oraya yazamaz. Community Patch ve Zero Hour 1.04 burada olduğu gibi oynanır.",
+ "Mods.BrowserOnlyGame": "{0} yalnızca tarayıcıda oynanır: siteyi Chrome ya da Edge’de açın.",
  "Mods.BraveNote": "Brave, bir ayar açılana kadar modları kapalı tutar: modlar oyun klasörünüzde saklanır ve Brave bir sitenin oraya yazmasına ancak o zaman izin verir.",
  "Mods.BraveHow": "Nasıl açılır",
  "Mods.BraveTitle": "Brave'de File System Access özelliğini açın",

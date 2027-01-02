@@ -354,7 +354,7 @@ function SelectedRoom({ room, onAbout, onClose }: { room: RoomInfo | null; onAbo
         <button className="btn primary" disabled={full || room.inGame || unsupported} style={{ width: '100%', overflow: 'hidden' }}
           onClick={() => void (download ? getMod(game, join) : lobby.run(join))}>
           <span className="ellipsis">
-            {full ? t('Games.RoomFull') : elsewhere ? t('Games.BrowserOnly') : unsupported ? t('Games.ModNotHere')
+            {full ? t('Games.RoomFull') : elsewhere && nativeShell ? t('Games.BrowserOnly') : unsupported ? t('Games.ModNotHere')
               : download || (shellGames && lacksMod(game)) ? f('Games.DownloadAndJoin', sizeText(game.size)) : t('Games.Join')}
           </span>
         </button>
@@ -401,7 +401,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
   const ladder = view.games.find((g) => g.ladder);
   useMods();
   // What each game says in the choice: how many play it, or how a mod gets here.
-  const choiceNote = (g: GameInfo): Pick<PickerGame, 'note' | 'accent'> => !runsHere(g) ? { note: t('Games.BrowserOnlyNote') }
+  const choiceNote = (g: GameInfo): Pick<PickerGame, 'note' | 'accent'> => !runsHere(g) ? { note: nativeShell ? t('Games.BrowserOnlyNote') : t('Games.ModNoBrowser') }
     : lacksMod(g)
       ? { note: modSupport() === 'no' ? t('Games.ModNoBrowser') : f('Games.GameDownloads', sizeText(g.size)), accent: true }
       : { note: f('Games.GamePlaying', counts.get(g.id)?.playing ?? 0) };
@@ -495,7 +495,7 @@ function NewRoom({ game: firstGame, onDone }: { game: string; onDone: () => void
       </div>
       <div className="row" style={{ gap: 10 }}>
         <button className="btn primary grow" disabled={!mapId || unsupported} style={{ overflow: 'hidden' }}>
-          <span className="ellipsis">{elsewhere ? t('Games.BrowserOnly') : unsupported ? t('Games.ModNotHere')
+          <span className="ellipsis">{elsewhere && nativeShell ? t('Games.BrowserOnly') : unsupported ? t('Games.ModNotHere')
             : download || (shellGames && lacksMod(info)) ? f('Games.DownloadAndCreate', sizeText(info.size)) : t('Games.CreateButton')}</span>
         </button>
         <button type="button" className="btn secondary" style={{ height: 54 }} data-pad-back onClick={onDone}>{t('Common.Cancel')}</button>

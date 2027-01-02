@@ -542,6 +542,7 @@
  "Mods.UpdateNote": "Eine neue Version von {0} ist da: Räume damit brauchen sie, und nur die geänderten Archive werden heruntergeladen.",
  "Mods.Update": "UPDATE · BIS ZU {0}",
  "Mods.Unsupported": "Mods brauchen Chrome, Edge oder Opera oder Brave mit einer Einstellung: Sie liegen in deinem Spielordner, in den dieser Browser nicht schreiben kann. Der Community Patch und Zero Hour 1.04 laufen hier auch so.",
+ "Mods.BrowserOnlyGame": "{0} läuft nur im Browser: Öffne die Website in Chrome oder Edge.",
  "Mods.BraveNote": "Brave sperrt Mods, bis eine Einstellung aktiviert ist: Mods liegen in deinem Spielordner, und erst dann lässt Brave eine Website hineinschreiben.",
  "Mods.BraveHow": "So schaltest du sie ein",
  "Mods.BraveTitle": "File System Access in Brave einschalten",

@@ -119,7 +119,8 @@ export function Room({ room }: { room: RoomInfo }) {
   const othersReady = players.filter((p) => !p.isHost).every((p) => p.state === SlotState.Bot || p.ready);
   // The people of a saved game are all in its room before it plays on.
   const awaited = resume && room.slots.some((s) => s.state === SlotState.Open && !!s.login);
-  const canStart = isHost && players.length >= 2 && othersReady && !awaited && !gettingGame;
+  // Nor with a problem of this browser, as while the game of the room comes up in it: the lobby would refuse the start.
+  const canStart = isHost && players.length >= 2 && othersReady && !awaited && !gettingGame && !mySlot?.problem;
   const hint = !isHost ? t('Room.HintGuest') : players.length < 2 ? t('Room.HintNeedPlayer') : othersReady ? t('Room.HintAllReady') : t('Room.HintWaiting');
   const hasBots = players.some((p) => p.state === SlotState.Bot);
 

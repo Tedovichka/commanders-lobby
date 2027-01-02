@@ -156,7 +156,7 @@ function MatchMenu({ mapName, game }: { mapName: string; game?: string }) {
         <div className="stack" style={{ gap: 6 }}>
           <span className="label" style={{ fontSize: 16 }}>{t('MatchMenu.Title')}</span>
           <span className="h1 ellipsis" style={{ fontSize: 56 }}>{mapName}</span>
-          <GameTag game={game} />
+          <GameTag game={game} style={{ alignSelf: 'flex-start' }} />
         </div>
         <div className="overlay-main">
           {confirming ? <ConfirmLeave spectator={spectator} onCancel={() => setConfirming(false)} />

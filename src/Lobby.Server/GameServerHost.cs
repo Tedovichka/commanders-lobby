@@ -82,14 +82,19 @@ public static class GameServerLaunchers
 /// <summary>
 /// Starts each game in a fork of a host of game servers (GameServer.Host) of its game, which loads that game once: a game
 /// starts without loading it again, and shares the memory of the loaded game with the host and the other games. There is a
-/// host for each -mod folder: the one of the default game starts with this service, the others with the first game of
-/// theirs. A host runs as long as this service and comes back when it goes, and its games run on without it. While it
-/// loads, or when it does not start, the games start as processes of their own.
+/// host for each -mod folder: the one of the default game runs as long as this service and comes back when it goes. The
+/// others start with a game of theirs and end once they had none for a while (GameServerOptions.HostIdleMinutes), as each
+/// holds the memory of its game: a node where many games were played filled its memory with them. One that goes before
+/// stays away until the next game of its own. The games of a host run on without it. While it loads, or when it does not
+/// start, the games start as processes of their own.
 /// </summary>
 public sealed class HostGameServerLauncher : BackgroundService, IGameServerLauncher
 {
     /// <summary>A host that goes before it is ready this many times in a row is not started again.</summary>
     public const int Attempts = 3;
+
+    /// <summary>The host of the default game that goes sooner than this after it was ready waits longer and longer to start again.</summary>
+    private static readonly TimeSpan SteadyAfter = TimeSpan.FromMinutes(1);
 
     // The longest path of a Unix socket, with its end.
     private const int MaxSocketPath = 104;
@@ -104,8 +109,14 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
         public string NotePath => Path.ChangeExtension(LogPath, ".pid");
         public volatile bool Ready;
         public volatile int ProcessId;
-        /// <summary>Its runs, from its start on: done once this service stops, or once it gave up.</summary>
+        /// <summary>Its runs, from its start on: done once this service stops, or once it gave up. Null while no game wants it.</summary>
         public Task? Running;
+        /// <summary>Held while a game starts in it, and while it ends for want of games: no game starts in one that ends.</summary>
+        public readonly object Gate = new();
+        /// <summary>The games of its game that this service started, in it or as processes of their own: for a host that ends without any.</summary>
+        public readonly List<Fork> Games = new();
+        /// <summary>Environment.TickCount64 of when it was last ready, started a game or had one.</summary>
+        public long LastUse;
     }
 
     private readonly GameServerOptions _options;
@@ -150,7 +161,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
         get
         {
             lock (_lock)
-                return _hosts.Keys.ToList();
+                return _hosts.Where(h => h.Value.Running is not null).Select(h => h.Key).ToList();
         }
     }
 
@@ -194,7 +205,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             // One that gave up stays so: its games start on their own.
             if (host.Running is null)
             {
-                _log.LogInformation("The first game of {Game} starts the host of its game servers", game.Id);
+                _log.LogInformation("A game of {Game} starts the host of its game servers", game.Id);
                 host.Running = Task.Run(() => KeepHostAsync(host, _stop));
             }
             return host;
@@ -205,26 +216,43 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
 
     public IGameServerProcess Launch(string configPath, string directory, GameServerData game)
     {
-        Host? host = StartedHost(game);
-        if (host is { Ready: true })
+        if (StartedHost(game) is not Host host)
+            return _processes.Launch(configPath, directory, game);
+        lock (host.Gate)
         {
-            try
+            IGameServerProcess started = LaunchIn(host, configPath, directory) ?? _processes.Launch(configPath, directory, game);
+            if (EndsWithoutGames(host))
             {
-                string reply = Ask(host, $"start {configPath}\t{Path.Combine(directory, "launcher.log")}");
-                if (reply.StartsWith("ok ", StringComparison.Ordinal) && int.TryParse(reply.AsSpan(3), out int pid))
-                {
-                    _log.LogInformation("Started game server {Pid} of {Game} in its host with {Config}", pid, game.Id, configPath);
-                    ServerProcesses.Note(Path.Combine(directory, ServerProcesses.NoteFile), pid);
-                    return new Fork(pid);
-                }
-                _log.LogWarning("The host of {Game} did not start the game with {Config}: {Reply}", game.Id, configPath, reply);
+                host.Games.RemoveAll(before => before.HasExited);
+                host.Games.Add(new Fork(started.ProcessId));
+                host.LastUse = Environment.TickCount64;
             }
-            catch (Exception e) when (e is SocketException or IOException)
-            {
-                _log.LogWarning(e, "The host of {Game} did not answer; the game with {Config} starts on its own", game.Id, configPath);
-            }
+            return started;
         }
-        return _processes.Launch(configPath, directory, game);
+    }
+
+    /// <summary>Starts the game in a fork of its host; null when the host is not ready, or did not start it.</summary>
+    private Fork? LaunchIn(Host host, string configPath, string directory)
+    {
+        if (!host.Ready)
+            return null;
+        try
+        {
+            string reply = Ask(host, $"start {configPath}\t{Path.Combine(directory, "launcher.log")}");
+            if (reply.StartsWith("ok ", StringComparison.Ordinal) && int.TryParse(reply.AsSpan(3), out int pid))
+            {
+                _log.LogInformation("Started game server {Pid} of {Game} in its host with {Config}", pid, host.Game.Id, configPath);
+                ServerProcesses.EndsAsThisOne(pid);
+                ServerProcesses.Note(Path.Combine(directory, ServerProcesses.NoteFile), pid);
+                return new Fork(pid);
+            }
+            _log.LogWarning("The host of {Game} did not start the game with {Config}: {Reply}", host.Game.Id, configPath, reply);
+        }
+        catch (Exception e) when (e is SocketException or IOException)
+        {
+            _log.LogWarning(e, "The host of {Game} did not answer; the game with {Config} starts on its own", host.Game.Id, configPath);
+        }
+        return null;
     }
 
     /// <summary>One line to the host of the default game and its answer.</summary>
@@ -278,17 +306,28 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
         await Task.WhenAll(hosts);
     }
 
-    /// <summary>Runs the host of a game again and again while it comes up, until this service stops.</summary>
+    /// <summary>
+    /// Runs the host of a game until this service stops: the one of the default game again and again while it comes up,
+    /// another until it was ready and went, for the next game of its own to start it anew.
+    /// </summary>
     private async Task KeepHostAsync(Host host, CancellationToken stop)
     {
         int failures = 0;
+        int shortRuns = 0;
         EndHostBefore(host);
         while (!stop.IsCancellationRequested)
         {
-            bool wasReady = await RunHostAsync(host, stop);
+            TimeSpan? ready = await RunHostAsync(host, stop);
             if (stop.IsCancellationRequested)
                 break;
-            failures = wasReady ? 0 : failures + 1;
+            if (ready is not null && !IsBoot(host))
+            {
+                lock (_lock)
+                    host.Running = null;
+                return;
+            }
+            failures = ready is not null ? 0 : failures + 1;
+            shortRuns = ready >= SteadyAfter ? 0 : Math.Min(shortRuns + 1, 6);
             if (failures >= Attempts)
             {
                 _log.LogError("The host of game servers of {Game} did not start {Attempts} times, see {Log}; its games start as processes of their own",
@@ -297,12 +336,32 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             }
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(5 << failures), stop);
+                await Task.Delay(TimeSpan.FromSeconds(5 << shortRuns), stop);
             }
             catch (OperationCanceledException)
             {
                 break;
             }
+        }
+    }
+
+    private bool IsBoot(Host host) => host.Game.Mod == _boot.Mod;
+
+    /// <summary>A host ends once it had no game for long, but for the one of the default game: most games are of it.</summary>
+    private bool EndsWithoutGames(Host host) => _options.HostIdleMinutes > 0 && !IsBoot(host);
+
+    /// <summary>Whether the host had no game for GameServerOptions.HostIdleMinutes; it takes none from then on, for its end.</summary>
+    private bool EndsIdle(Host host)
+    {
+        lock (host.Gate)
+        {
+            host.Games.RemoveAll(game => game.HasExited);
+            if (host.Games.Count > 0)
+                host.LastUse = Environment.TickCount64;
+            if (!host.Ready || Environment.TickCount64 - host.LastUse < _options.HostIdleMinutes * 60_000)
+                return false;
+            host.Ready = false;
+            return true;
         }
     }
 
@@ -322,8 +381,8 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             host.Game.Id, pid, ended);
     }
 
-    /// <summary>Runs the host until it goes or this service stops; true if it was ready.</summary>
-    private async Task<bool> RunHostAsync(Host host, CancellationToken stop)
+    /// <summary>Runs the host until it goes, has had no game for long, or this service stops; how long it was ready, null if never.</summary>
+    private async Task<TimeSpan?> RunHostAsync(Host host, CancellationToken stop)
     {
         var start = new ProcessStartInfo(_options.Command)
         {
@@ -348,6 +407,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
                 Directory.CreateDirectory(socketFolder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
         bool wasReady = false;
+        long readyAt = 0;
         bool closed = false;
         using var output = new StreamWriter(host.LogPath, append: true) { AutoFlush = true };
         // Its output may come after it went, from a game that keeps it open.
@@ -363,6 +423,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             }
             if (!wasReady && line.Contains("ready on", StringComparison.Ordinal))
             {
+                readyAt = host.LastUse = Environment.TickCount64;
                 wasReady = true;
                 host.Ready = true;
                 _log.LogInformation("The host of game servers of {Game} is ready on {Socket}", host.Game.Id, host.SocketPath);
@@ -377,12 +438,14 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
             _log.LogWarning(e, "The host of game servers of {Game} did not start", host.Game.Id);
-            return false;
+            return null;
         }
         using (process)
         {
             // Not WaitForExitAsync: that waits for the end of the output as well, which a game may keep open.
             var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            host.ProcessId = process.Id;
+            ServerProcesses.EndsBeforeThisOne(process.Id);
             process.EnableRaisingEvents = true;
             process.Exited += (_, _) => exited.TrySetResult();
             process.OutputDataReceived += (_, e) => Write(e.Data);
@@ -391,13 +454,27 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
             process.BeginErrorReadLine();
             if (process.HasExited)
                 exited.TrySetResult();
-            host.ProcessId = process.Id;
             ServerProcesses.Note(host.NotePath, process.Id);
             _log.LogInformation("Started the host of game servers of {Game}: {Pid}", host.Game.Id, process.Id);
             try
             {
+                bool idle = false;
+                while (EndsWithoutGames(host) && !idle && !exited.Task.IsCompleted)
+                {
+                    var look = TimeSpan.FromMilliseconds(Math.Clamp(_options.HostIdleMinutes * 60_000 / 4, 50, 30_000));
+                    await Task.WhenAny(exited.Task, Task.Delay(look, stop));
+                    stop.ThrowIfCancellationRequested();
+                    idle = !exited.Task.IsCompleted && EndsIdle(host);
+                    if (!idle)
+                        continue;
+                    _log.LogInformation("The host of game servers of {Game} had no game for {Minutes} minutes: it ends until the next one",
+                        host.Game.Id, _options.HostIdleMinutes);
+                    // As below: it sees that the process that started it went.
+                    process.Kill();
+                }
                 await exited.Task.WaitAsync(stop);
-                _log.LogWarning("The host of game servers of {Game} went with code {Code}", host.Game.Id, process.ExitCode);
+                if (!idle)
+                    _log.LogWarning("The host of game servers of {Game} went with code {Code}", host.Game.Id, process.ExitCode);
             }
             catch (OperationCanceledException)
             {
@@ -413,7 +490,7 @@ public sealed class HostGameServerLauncher : BackgroundService, IGameServerLaunc
                     closed = true;
             }
         }
-        return wasReady;
+        return wasReady ? TimeSpan.FromMilliseconds(Environment.TickCount64 - readyAt) : null;
     }
 
     /// <summary>A game in a fork of the host: a process of the host, not of this service.</summary>

@@ -2,29 +2,22 @@
 // client with no game server; a game without a recording of its own has no benchmark. node --test tests/*.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { benchmarkAddress, benchmarkOf, benchmarkText, BENCHMARKS, stoppedByPlayer } from '../src/benchmark.ts';
-import { GameIds } from '../src/contracts.ts';
+import { benchmarkAddress, benchmarkText, stoppedByPlayer } from '../src/benchmark.ts';
 
-test('the Community Patch has the melee of Destruction Station; 1.04 and a mod have no benchmark', () => {
-  assert.deepEqual(benchmarkOf(GameIds.Default), { name: 'bench-gfx', map: 'Destruction Station' });
-  assert.equal(benchmarkOf(GameIds.ZeroHour), null);
-  assert.equal(benchmarkOf('contra'), null);
-  // Only games of the table, not what every object has.
-  assert.equal(benchmarkOf('constructor'), null);
-  assert.deepEqual(Object.keys(BENCHMARKS), [GameIds.Default]);
-});
+const patch = { benchmark: { name: 'bench-gfx', map: 'Destruction Station' } };
+const contra = { benchmark: { name: 'bench-contra', map: 'Destruction Station' } };
 
-test('the recording is the one of the engine\'s protocol, with the build of the page in its address', () => {
-  assert.equal(benchmarkAddress(GameIds.Default, 17, 'Ab3x9'), '/benchmark/bench-gfx-p17-v2.bin?build=Ab3x9');
-  assert.equal(benchmarkAddress(GameIds.Default, 18, ''), '/benchmark/bench-gfx-p18-v2.bin');
-  assert.equal(benchmarkAddress(GameIds.Default, 17, 'a b'), '/benchmark/bench-gfx-p17-v2.bin?build=a%20b');
+test('the recording is the one of the game for the engine\'s protocol, with the build of the page in its address', () => {
+  assert.equal(benchmarkAddress(patch, 17, 'Ab3x9'), '/benchmark/bench-gfx-p17-v2.bin?build=Ab3x9');
+  assert.equal(benchmarkAddress(patch, 18, ''), '/benchmark/bench-gfx-p18-v2.bin');
+  assert.equal(benchmarkAddress(contra, 17, 'a b'), '/benchmark/bench-contra-p17-v2.bin?build=a%20b');
 });
 
 test('no address without a recording of the game or before the engine said its protocol', () => {
-  assert.equal(benchmarkAddress('contra', 17, ''), null);
-  assert.equal(benchmarkAddress(GameIds.ZeroHour, 17, ''), null);
-  assert.equal(benchmarkAddress(GameIds.Default, undefined, ''), null);
-  assert.equal(benchmarkAddress(GameIds.Default, 0, ''), null);
+  assert.equal(benchmarkAddress({}, 17, ''), null);
+  assert.equal(benchmarkAddress({ benchmark: null }, 17, ''), null);
+  assert.equal(benchmarkAddress(patch, undefined, ''), null);
+  assert.equal(benchmarkAddress(patch, 0, ''), null);
 });
 
 test('the text of a result names the game and the map, then the engine\'s own line', () => {

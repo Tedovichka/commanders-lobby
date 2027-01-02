@@ -1,5 +1,5 @@
 import { clientSettings, type Renderer } from './clientSettings';
-import { benchmarkAddress, benchmarkOf, benchmarkText, stoppedByPlayer } from './benchmark';
+import { benchmarkAddress, benchmarkText, stoppedByPlayer } from './benchmark';
 import { GameIds, type GameInfo, type GameTicket } from './contracts';
 import { nextDownload, type LoadProgress } from './download';
 import { controlBarChoice, indexWithControlBar, isPatchIndex, PATCH_INDEX } from './controlBar';
@@ -415,8 +415,9 @@ export class Engine {
    * as for another renderer: the pages of the lobby stay. Not in a match. Nothing happens for the game it runs.
    */
   async useGame(game: GameInfo, mod?: { version: string; files: File[] }, pin?: EnginePin) {
-    // A match of another build than the page's runs on its own engine page and archives (ticketPin).
-    const path = pin?.enginePath || ENGINE_PATH;
+    // A match of another build than the page's runs on its own engine page and archives (ticketPin), and a game with an
+    // engine of its own on that.
+    const path = pin?.enginePath || game.enginePath || ENGINE_PATH;
     const next: EngineGame = { id: game.id, index: pin?.index || game.index, dataChecksum: pin?.dataChecksum || game.dataChecksum, name: game.name,
       ...(mod ? { mod: true, version: mod.version } : {}) };
     if (path === enginePath && next.id === engineGame.id && next.index === engineGame.index && next.dataChecksum === engineGame.dataChecksum
@@ -433,7 +434,9 @@ export class Engine {
     enginePath = path;
     this.modFiles = mod?.files ?? null;
     try {
-      window.localStorage.setItem(GAME_KEY, JSON.stringify(next));
+      // The next visit starts on the page's own engine, which a game with another one does not run on.
+      if (!game.enginePath)
+        window.localStorage.setItem(GAME_KEY, JSON.stringify(next));
     } catch {
       // The next visit starts with the default game, and changes again.
     }
@@ -959,8 +962,8 @@ export class Engine {
    */
   async runBenchmark(game: GameInfo, detail: string | undefined): Promise<void> {
     const api = this.api;
-    const recording = benchmarkOf(game.id);
-    const address = benchmarkAddress(game.id, api?.protocolVersion, loadedBuild ? loadedBuild.replace(/^.*index-|\.js$/g, '') : '');
+    const recording = game.benchmark;
+    const address = benchmarkAddress(game, api?.protocolVersion, loadedBuild ? loadedBuild.replace(/^.*index-|\.js$/g, '') : '');
     if (!api?.runBenchmark || !recording || !address) {
       this.set({ benchmark: { running: false, stopped: false, progress: null, result: null, error: t('Error.BenchmarkUnsupported') } });
       return;

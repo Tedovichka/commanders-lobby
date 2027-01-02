@@ -245,6 +245,12 @@ public sealed class GameServerOptions
     public string HostArguments { get; set; } = "--host {socket}";
 
     /// <summary>
+    /// A host of game servers of another game than the default one ends after so many minutes without a game of its own, and
+    /// the next one starts it again: each holds half a gigabyte and more. 0: it runs as long as this service.
+    /// </summary>
+    public double HostIdleMinutes { get; set; } = 10;
+
+    /// <summary>
     /// Players reach the game servers through this service, over a WebSocket at /play/{match}, not at the UDP
     /// ports of the region: the address of the lobby is all they need, also behind the proxy or the tunnel of
     /// Cloudflare, and the game servers need no open ports. False: the games send their UDP to PublicHost.

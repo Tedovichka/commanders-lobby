@@ -20,6 +20,11 @@ public sealed class SiteFactory : LobbyFactory
         File.WriteAllBytes(Path.Combine(SiteDirectory, "engine", "commanders.wasm"), new byte[] { 0, 0x61, 0x73, 0x6D });
         Directory.CreateDirectory(Path.Combine(SiteDirectory, "engine", "39cde3a2"));
         File.WriteAllBytes(Path.Combine(SiteDirectory, "engine", "39cde3a2", "commanders.wasm"), new byte[] { 0, 0x61, 0x73, 0x6D });
+        // The engine page of a game with an engine of its own, and the page that the lobby names, which has it as its base.
+        Directory.CreateDirectory(Path.Combine(SiteDirectory, "engine", "zhr-0123456789ab"));
+        File.WriteAllBytes(Path.Combine(SiteDirectory, "engine", "zhr-0123456789ab", "commanders-mt.wasm"), new byte[] { 0, 0x61, 0x73, 0x6D });
+        Directory.CreateDirectory(Path.Combine(SiteDirectory, "engine", "39cde3a2-zhr"));
+        File.WriteAllText(Path.Combine(SiteDirectory, "engine", "39cde3a2-zhr", "index.html"), "<base href=\"/engine/zhr-0123456789ab/\">");
         // The native engine of the build, and the library it draws through.
         Directory.CreateDirectory(Path.Combine(SiteDirectory, "engine", "39cde3a2", "windows"));
         File.WriteAllBytes(Path.Combine(SiteDirectory, "engine", "39cde3a2", "windows", "CommandersEngine.exe"), new byte[] { (byte)'M', (byte)'Z' });
@@ -97,7 +102,7 @@ public sealed class SiteTests : IClassFixture<SiteFactory>
         HttpClient client = _factory.CreateClient();
         // A page loaded again takes the engine of its commit, the scripts of its build and the patch archives by their hash
         // from the browser.
-        foreach (string path in new[] { "/engine/39cde3a2/commanders.wasm", "/app/assets/index-Ab12.js", "/patch/600_900_SuperPatch_Core.big?v=1a2b3c",
+        foreach (string path in new[] { "/engine/39cde3a2/commanders.wasm", "/engine/zhr-0123456789ab/commanders-mt.wasm", "/app/assets/index-Ab12.js", "/patch/600_900_SuperPatch_Core.big?v=1a2b3c",
             "/mods/contra/v1/contra-00.big", "/patch/Data/Cursors/SCCAttack7.ani?v=4d5e6f" })
         {
             HttpResponseMessage kept = await client.GetAsync(path);
@@ -105,7 +110,7 @@ public sealed class SiteTests : IClassFixture<SiteFactory>
             Assert.Equal(SiteCache.ForGood, kept.Headers.CacheControl?.ToString());
         }
         // What names the versions, and a file without its version in its address, the browser asks for again.
-        foreach (string path in new[] { "/app/", "/patch/index.json", "/patch/600_900_SuperPatch_Core.big", "/engine/commanders.wasm", "/mods/contra/index.json",
+        foreach (string path in new[] { "/app/", "/patch/index.json", "/patch/600_900_SuperPatch_Core.big", "/engine/commanders.wasm", "/engine/39cde3a2-zhr/index.html", "/mods/contra/index.json",
             "/patch/Data/Cursors/SCCAttack7.ani" })
         {
             HttpResponseMessage asked = await client.GetAsync(path);

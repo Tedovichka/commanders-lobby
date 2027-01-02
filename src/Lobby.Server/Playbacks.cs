@@ -207,7 +207,7 @@ public sealed partial class MatchManager
                 ObserverSlot = observerSlot,
                 // What its spectator joins with: what the match ran on, else what this lobby runs, which is its build.
                 Build = record.Build,
-                EnginePath = record.EnginePath.Length > 0 ? record.EnginePath : CurrentEnginePath(),
+                EnginePath = record.EnginePath.Length > 0 ? record.EnginePath : EnginePathOf(game),
                 GameIndex = record.GameIndex.Length > 0 ? record.GameIndex : PinnedIndex(game),
                 GameVersion = record.GameVersion.Length > 0 ? record.GameVersion : game.Version,
                 DataChecksum = record.DataChecksum.Length > 0 ? record.DataChecksum : game.DataChecksum,

@@ -80,6 +80,9 @@ export interface GameColors { background: string; border: string; text: string; 
  */
 export interface PlayerColor { hex: string; name: string }
 
+/** A recording of the BENCHMARK of the settings (BenchmarkInfo of the service): the name of its files and of its map. */
+export interface BenchmarkInfo { name: string; map: string }
+
 /** A game of the lobby (GameInfo of the service): the Community Patch, Zero Hour 1.04 or a mod. */
 export interface GameInfo {
   id: string;
@@ -115,6 +118,10 @@ export interface GameInfo {
   icon?: string;
   /** The colors of its players in the game's order, for a mod with colors of its own; none for Zero Hour's (colorHex). */
   playerColors?: PlayerColor[] | null;
+  /** The engine page of a game that runs on an engine of its own; empty or none for the page's (ENGINE_PATH). */
+  enginePath?: string;
+  /** Its recording of the BENCHMARK of the settings; none for a game without one. */
+  benchmark?: BenchmarkInfo | null;
 }
 
 /** quickEnd: the results show as soon as the game ends, not after the end the game shows (EndShowSeconds of the server). */

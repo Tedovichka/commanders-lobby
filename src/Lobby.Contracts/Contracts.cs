@@ -173,7 +173,8 @@ public sealed record GameColors(string Background, string Border, string Text, s
 /// its rooms and running matches, Rooms its rooms and running matches, ThisWeek the players of its matches of the last
 /// seven days. Icon names its picture among those of the web lobby (web/src/assets/games), empty for none: its initials
 /// show instead. PlayerColors are the colors of its players in the game's order, for a mod with colors of its own; null for
-/// those of Zero Hour, which the page knows.
+/// those of Zero Hour, which the page knows. EnginePath is the engine page of a game that the browser runs on an engine of
+/// its own; empty for the page's. Benchmark is the recording of the BENCHMARK of the settings for its data; null without one.
 /// </summary>
 public sealed record GameInfo(
     string Id,
@@ -204,7 +205,15 @@ public sealed record GameInfo(
     int Rooms = 0,
     int ThisWeek = 0,
     string Icon = "",
-    IReadOnlyList<PlayerColor>? PlayerColors = null);
+    IReadOnlyList<PlayerColor>? PlayerColors = null,
+    string EnginePath = "",
+    BenchmarkInfo? Benchmark = null);
+
+/// <summary>
+/// A recording of the BENCHMARK of the settings: its files are /benchmark/{Name}-p{protocol of the engine}-v2.bin of the
+/// site, and Map is the name of the map that it was played on.
+/// </summary>
+public sealed record BenchmarkInfo(string Name, string Map);
 
 /// <param name="AllowSpectators">Others may watch the game.</param>
 /// <param name="SpectatorDelay">Spectators see the game some time late, so they cannot help the players.</param>

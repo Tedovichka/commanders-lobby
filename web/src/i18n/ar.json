@@ -542,6 +542,7 @@
  "Mods.UpdateNote": "صدرت نسخة جديدة من {0}: تحتاجها غرفه، ولا يُنزَّل منها إلا الأرشيفات التي تغيّرت.",
  "Mods.Update": "حدّث · حتى {0}",
  "Mods.Unsupported": "تتطلب المودات Chrome أو Edge أو Opera، أو Brave مع إعداد واحد: فهي تُحفظ في مجلد اللعبة لديك، وهذا المتصفح لا يستطيع الكتابة فيه. أما Community Patch وZero Hour 1.04 فيعملان هنا كما هما.",
+ "Mods.BrowserOnlyGame": "يعمل {0} في المتصفح فقط: افتح الموقع في Chrome أو Edge.",
  "Mods.BraveNote": "يُبقي Brave المودات معطّلة حتى تفعّل إعدادًا واحدًا: فالمودات تُحفظ في مجلد اللعبة لديك، ولا يسمح Brave لموقع بالكتابة فيه إلا عندئذٍ.",
  "Mods.BraveHow": "كيف تفعّله",
  "Mods.BraveTitle": "فعّل File System Access في Brave",

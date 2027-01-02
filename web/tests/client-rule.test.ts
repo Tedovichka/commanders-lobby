@@ -29,6 +29,9 @@ test('under the app a mod needs no note, but with an older shell; no browser is 
   assert.equal(modNoteOf('yes', true), null);
   assert.equal(modNoteOf('brave', true), 'brave');
   assert.equal(modNoteOf('no', true), 'no-mods');
+  // A game with an engine of its own: for the browsers alone.
+  assert.equal(modNoteOf('native', false, true), 'browser-only');
+  assert.equal(modNoteOf('yes', true, true), null);
 });
 
 test('the full screen is the shell\'s window, hidden under a shell without the call, the browser\'s in a browser', () => {

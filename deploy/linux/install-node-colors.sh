@@ -9,7 +9,7 @@
 #   blue, green        links to the release that each color runs
 # It installs commanders-node@.service of the system: commanders-node@blue and commanders-node@green run
 # <folder>/<color>/run-node.sh as the user (the owner of the folder by default) with NODE_COLOR and LOBBY_DATA, so each
-# runs from the release it started with and the links can change under it. A deploy (tools/buildhost/deploy.sh) unpacks
+# runs from the release it started with and the links can change under it. A deploy unpacks
 # the next kit into releases/, points the color that is not running at it and starts it; the lobby, restarted with that
 # kit, gives the new games to it, and the other color finishes its games and stops by itself (run-node.sh). A color
 # restarts after a failure, not after it stopped by itself. Output: journalctl -u commanders-node@blue -f

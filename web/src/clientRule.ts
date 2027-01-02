@@ -11,14 +11,15 @@ export function modSupportOf(client: { native: boolean; picker: boolean; brave: 
 
 /**
  * Why a game cannot be had here, as a mod's card and a room say it: an older shell runs the Community Patch alone; a
- * browser without File System Access gets no mods; Brave until its setting is on. Null where it can be had: never a
- * browser's name under the native client.
+ * browser without File System Access gets no mods; Brave until its setting is on. A game with an engine of its own
+ * (ownEngine) is for the browsers alone. Null where it can be had: never a browser's name under the native client, but
+ * for a game that only browsers have.
  */
-export type ModNote = 'old-shell' | 'brave' | 'no-mods' | null;
+export type ModNote = 'old-shell' | 'browser-only' | 'brave' | 'no-mods' | null;
 
-export function modNoteOf(support: ModSupport, runsHere: boolean): ModNote {
+export function modNoteOf(support: ModSupport, runsHere: boolean, ownEngine = false): ModNote {
   if (support === 'native')
-    return runsHere ? null : 'old-shell';
+    return runsHere ? null : ownEngine ? 'browser-only' : 'old-shell';
   return support === 'yes' ? null : support === 'brave' ? 'brave' : 'no-mods';
 }
 

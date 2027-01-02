@@ -1,29 +1,16 @@
 // The BENCHMARK of the settings: a recorded battle of a game that the engine plays on this client, with no game server,
-// and measures. A game with a benchmark has a recording for each protocol of the engine, <name>-p<protocol>-v2.bin of the
-// site (tools/benchmark/record-melee.sh); a game without one has no benchmark.
-import { GameIds } from './contracts';
-
-/** A recording of the benchmark: the name of its files and the map that it was played on. */
-export interface BenchmarkRecording { name: string; map: string }
-
-/**
- * The recordings by their games. The Community Patch's is the melee of eight armies in contact on the flat middle of
- * Destruction Station, about 4000 units.
- */
-export const BENCHMARKS: Readonly<Record<string, BenchmarkRecording>> = {
-  [GameIds.Default]: { name: 'bench-gfx', map: 'Destruction Station' },
-};
-
-/** The recording of a game's benchmark; null for a game without one. */
-export const benchmarkOf = (game: string): BenchmarkRecording | null => (Object.hasOwn(BENCHMARKS, game) ? BENCHMARKS[game] : null);
+// and measures: the melee of eight armies in contact in the middle of a map, about 4000 units. A game with a benchmark has
+// a recording for each protocol of the engine, <name>-p<protocol>-v2.bin of the site (tools/benchmark), which the lobby
+// names with the game (GameInfo.benchmark) when it is of the game's data; a game without one has no benchmark.
+import type { GameInfo } from './contracts';
 
 /**
  * The address on the site of a game's recording for an engine of that protocol, with the build of the page in it (a
  * cache that kept the recording of an earlier kit under the same name misses it); null for a game without one, or for
  * an engine that has not said its protocol.
  */
-export function benchmarkAddress(game: string, protocol: number | undefined, build: string): string | null {
-  const recording = benchmarkOf(game);
+export function benchmarkAddress(game: Pick<GameInfo, 'benchmark'>, protocol: number | undefined, build: string): string | null {
+  const recording = game.benchmark;
   if (!recording || !protocol || protocol < 1)
     return null;
   return `/benchmark/${recording.name}-p${protocol}-v2.bin${build ? `?build=${encodeURIComponent(build)}` : ''}`;

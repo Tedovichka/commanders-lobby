@@ -98,6 +98,60 @@
     "icon": "community-patch.png"
   },
   {
+    "id": "zh-reforged",
+    "name": "Zero Hour Reforged",
+    "tag": "ZH Reforged",
+    "short": "ZR",
+    "tagline": "Zero Hour rebalanced, with talents for every general",
+    "version": "6.0.1",
+    "byline": "by Olcay Seygan · Dec 2026",
+    "description": "Its own engine with new lighting, shadows, smoke and explosions, its own interface and score screen, balance and fixes for every army, new general’s powers and upgrades, and ranks 6 to 10: each lets you pick one of two talents of your general.",
+    "status": "download",
+    "dataChecksum": "FA76830E",
+    "index": "/mods/zh-reforged/index.json",
+    "serverMod": "mods/zh-reforged",
+    "engine": "zhr",
+    "testOnly": true,
+    "year": 2026,
+    "authors": [
+      { "name": "Olcay Seygan", "role": "author · balance · talents · code", "url": "https://github.com/olcayseygan" }
+    ],
+    "creditsNote": "Its engine draws the match, its rules, fixes and talents run on our servers, under the GPL-3.0. Its modes, such as Apocalypse and Art of Defense, are not part of it.",
+    "links": [ { "label": "GitHub", "url": "https://github.com/olcayseygan/CnCGeneralsZH-Reforged" } ],
+    "source": { "label": "The project on GitHub", "url": "https://github.com/olcayseygan/CnCGeneralsZH-Reforged" },
+    "colors": { "background": "#171A33", "border": "#3C4685", "text": "#B9C3F5", "swatch": "#7C8FE8", "tile": "#262C55", "tileText": "#DDE2FB" },
+    "icon": "zh-reforged.png"
+  },
+  {
+    "id": "zh-remastered",
+    "name": "Zero Hour Remastered",
+    "tag": "ZH Remastered",
+    "short": "RM",
+    "tagline": "The Community Patch with a new picture",
+    "version": "27 Dec 2026",
+    "byline": "by DoMiNaToRuk2 · Dec 2026",
+    "description": "Its own engine with HDR light, sun shadows, normal maps, new water and grass, new fire, explosions, craters and wrecks, and a sharp interface. The rules and the balance are those of the Community Patch.",
+    "status": "download",
+    "dataChecksum": "B649B667",
+    "index": "/mods/zh-remastered/index.json",
+    "serverMod": "mods/zh-remastered",
+    "engine": "zhrm",
+    "testOnly": true,
+    "year": 2026,
+    "authors": [
+      { "name": "DoMiNaToRuk2", "role": "author · renderer · effects", "url": "https://github.com/DoMiNaToRuk2" },
+      { "name": "Generals Online", "role": "the client it is built on", "url": "https://github.com/GeneralsOnlineDevelopmentTeam" },
+      { "name": "TheSuperHackers", "role": "the patch and the engine fixes", "url": "https://github.com/TheSuperHackers" }
+    ],
+    "creditsNote": "Its engine draws the match in the browser, under the GPL-3.0. Its HD packs and its Brutal computer player are not part of it.",
+    "links": [
+      { "label": "GitHub", "url": "https://github.com/DoMiNaToRuk2/ZeroHourRemastered-Engine" }
+    ],
+    "source": { "label": "The project on GitHub", "url": "https://github.com/DoMiNaToRuk2/ZeroHourRemastered-Engine" },
+    "colors": { "background": "#33190D", "border": "#80431E", "text": "#F2C7A3", "swatch": "#E88C3C", "tile": "#52290F", "tileText": "#FBE6D6" },
+    "icon": "zh-remastered.png"
+  },
+  {
     "id": "contra",
     "name": "Contra X",
     "tag": "Contra X",

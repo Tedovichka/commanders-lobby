@@ -542,6 +542,7 @@
  "Mods.UpdateNote": "{0} 推出了新版本：其房间需要新版本，且只会下载有变动的资源包。",
  "Mods.Update": "更新 · 最多 {0}",
  "Mods.Unsupported": "模组需要 Chrome、Edge 或 Opera，或开启了一项设置的 Brave：模组保存在你的游戏文件夹中，而此浏览器无法写入该文件夹。Community Patch 和 Zero Hour 1.04 可以直接在这里游玩。",
+ "Mods.BrowserOnlyGame": "{0} 只能在浏览器中游玩：请用 Chrome 或 Edge 打开网站。",
  "Mods.BraveNote": "在开启一项设置之前，Brave 会禁用模组：模组保存在你的游戏文件夹中，而 Brave 只有在开启该设置后才允许网站写入文件夹。",
  "Mods.BraveHow": "如何开启",
  "Mods.BraveTitle": "在 Brave 中开启 File System Access",

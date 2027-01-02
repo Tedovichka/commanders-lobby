@@ -175,6 +175,28 @@ public sealed class GameCatalogTests : IDisposable
         Assert.Equal("", games.Find("contra")!.DataVersion);
     }
 
+    // A mod that the browser runs on an engine of its own: its engine page beside that of the other games, of the same build.
+    [Fact]
+    public void AGameMayHaveAnEngineOfItsOwn()
+    {
+        string site = Path.Combine(_root, "site-engines");
+        foreach (string folder in new[] { "39cde3a2", "39cde3a2-zhr" })
+        {
+            Directory.CreateDirectory(Path.Combine(site, "engine", folder));
+            File.WriteAllText(Path.Combine(site, "engine", folder, "index.html"), "");
+        }
+        var options = new LobbyOptions { SiteDirectory = site, Build = "39cde3a2" };
+        var patch = new GameEntry { Id = "community-patch" };
+        var mod = new GameEntry { Id = "zh-reforged", Engine = "zhr" };
+        Assert.Equal("/engine/39cde3a2/index.html", MatchManager.EnginePathOf(options, patch));
+        Assert.Equal("/engine/39cde3a2-zhr/index.html", MatchManager.EnginePathOf(options, mod));
+        // The page hears of an engine of its own only.
+        Assert.Equal("", GameCatalog.InfoOf(patch, [], 0, 0, 0, MatchManager.EnginePathOf(options, patch)).EnginePath);
+        Assert.Equal("/engine/39cde3a2-zhr/index.html", GameCatalog.InfoOf(mod, [], 0, 0, 0, MatchManager.EnginePathOf(options, mod)).EnginePath);
+        // A kit without that engine page: the mod runs on the engine of the others.
+        Assert.Equal("", MatchManager.EnginePathOf(options, new GameEntry { Id = "zh-reforged", Engine = "other" }));
+    }
+
     [Fact]
     public void AModIsWhatItsBuildOnTheSiteSays()
     {

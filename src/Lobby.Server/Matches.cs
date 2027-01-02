@@ -783,7 +783,7 @@ public sealed partial class MatchManager
                 ObserverSlot = observerSlot,
                 HostId = room.HostId,
                 Build = _options.Build,
-                EnginePath = CurrentEnginePath(),
+                EnginePath = EnginePathOf(room.Game),
                 GameIndex = PinnedIndex(room.Game),
                 GameVersion = room.Game.Version,
                 DataChecksum = room.Game.DataChecksum,
@@ -1216,16 +1216,20 @@ public sealed partial class MatchManager
 
     /// <summary>
     /// The engine page of the browser for a new match: LobbyOptions.EnginePath, else that of the lobby's build where the site
-    /// has it (the kits put the engine page of the game's commit at site/engine/{commit}), else none.
+    /// has it (the kits put the engine page of the game's commit at site/engine/{commit}), else none. A game with an engine of
+    /// its own (GameEntry.Engine) has it at site/engine/{commit}-{engine}, with the names of what that game server numbers.
     /// </summary>
-    private string CurrentEnginePath()
+    public string EnginePathOf(GameEntry game) => EnginePathOf(_options, game);
+
+    public static string EnginePathOf(LobbyOptions options, GameEntry game)
     {
-        if (_options.EnginePath.Length > 0)
-            return _options.EnginePath;
-        if (_options.Build.Length == 0 || _options.SiteDirectory.Length == 0 || _options.Build.IndexOfAny(new[] { '/', '\\', '.' }) >= 0)
+        if (options.EnginePath.Length > 0 && game.Engine.Length == 0)
+            return options.EnginePath;
+        if (options.Build.Length == 0 || options.SiteDirectory.Length == 0 || options.Build.IndexOfAny(new[] { '/', '\\', '.' }) >= 0)
             return "";
-        string page = Path.Combine(Path.GetFullPath(_options.SiteDirectory), "engine", _options.Build, "index.html");
-        return File.Exists(page) ? $"/engine/{_options.Build}/index.html" : "";
+        string folder = game.Engine.Length > 0 ? $"{options.Build}-{game.Engine}" : options.Build;
+        string page = Path.Combine(Path.GetFullPath(options.SiteDirectory), "engine", folder, "index.html");
+        return File.Exists(page) ? $"/engine/{folder}/index.html" : "";
     }
 
     /// <summary>

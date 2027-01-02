@@ -1,7 +1,9 @@
+using System.IO.Compression;
 using Lobby.Contracts;
 using Lobby.Server;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Lobby.Tests;
 
@@ -31,6 +33,47 @@ public sealed class BenchmarkTests : IClassFixture<LobbyFactory>
         Assert.Equal(launches, _factory.Launcher.Launches.Count);
         LobbyState state = await hub.InvokeAsync<LobbyState>(LobbyMethods.GetState);
         Assert.Empty(state.Matches);
+    }
+
+    [Fact]
+    public void AGameHasTheRecordingOfItsOwnData()
+    {
+        string site = Directory.CreateTempSubdirectory("lobby-benchmark").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(site, "benchmark"));
+            void Recording(string file, string header)
+            {
+                using var gzip = new GZipStream(File.Create(Path.Combine(site, "benchmark", file)), CompressionLevel.Fastest);
+                gzip.Write(System.Text.Encoding.Latin1.GetBytes("# a recording\n" + header + "\n#broadcast\n#game=no line of the header\n\0\u00FF"));
+            }
+            Recording("bench-gfx-p17-v2.bin.gz", "benchmark=bench-gfx-p17-v2\ndataChecksum=b649b667\ngameOptions=US=0;M=00maps/destruction station;MC=0;S=X:;");
+            Recording("bench-contra-p16-v2.bin.gz", "#game=contra\n#map=Destruction Station\ndataChecksum=1C6C4580");
+            Recording("bench-contra-p17-v2.bin.gz", "#game=contra\n#map=Destruction Station\ndataChecksum=1C6C4580");
+            Recording("bench-tedovichka-patch-p17-v2.bin.gz", "#game=tedovichka-patch\n#map=[ZH] Whiteout\ndataChecksum=0BADF00D");
+            Recording("battle-8x500-p17.bin.gz", "dataChecksum=FEAAE3F3");
+            File.WriteAllText(Path.Combine(site, "benchmark", "bench-torn-p17-v2.bin.gz"), "not gzip");
+            IReadOnlyList<BenchmarkRecording> recordings = BenchmarkFiles.Read(site, NullLogger.Instance);
+            Assert.Equal(4, recordings.Count);
+            BenchmarkInfo? Of(string id, string checksum) => BenchmarkFiles.For(new GameEntry { Id = id, DataChecksum = checksum }, recordings);
+
+            Assert.Equal(new BenchmarkInfo("bench-gfx", "Destruction Station"), Of(GameIds.Default, "B649B667"));
+            // A mod with the data of the patch, pictures alone, plays the patch's; one with its own data its own.
+            Assert.Equal(new BenchmarkInfo("bench-gfx", "Destruction Station"), Of("zh-remastered", "B649B667"));
+            Assert.Equal(new BenchmarkInfo("bench-contra", "Destruction Station"), Of("contra", "1C6C4580"));
+            // A game whose checksum the lobby does not know goes by its id.
+            Assert.Equal(new BenchmarkInfo("bench-tedovichka-patch", "[ZH] Whiteout"), Of("tedovichka-patch", ""));
+            // Other data than those recorded, which an engine would refuse, or no recording that the settings play.
+            Assert.Null(Of("contra", "11111111"));
+            Assert.Null(Of("zh104", "FEAAE3F3"));
+            Assert.Null(Of("ww2", ""));
+            Assert.Empty(BenchmarkFiles.Read("", NullLogger.Instance));
+            Assert.Empty(BenchmarkFiles.Read(Path.Combine(site, "none"), NullLogger.Instance));
+        }
+        finally
+        {
+            Directory.Delete(site, true);
+        }
     }
 
     [Fact]

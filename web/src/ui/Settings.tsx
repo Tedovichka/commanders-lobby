@@ -6,7 +6,6 @@ import proBar from '../assets/controlbar/pro.webp';
 import { BROWSER_KEYS, clientSettings, CUSTOM_HOTKEYS, hasWebGpu, LOBBY_KEYS, toGame, webGpuByDefault } from '../clientSettings';
 import { CONTROL_BAR_SIZES } from '../controlBar';
 import { fullscreenOf } from '../clientRule';
-import { BENCHMARKS } from '../benchmark';
 import { BENCHMARK_DETAIL, engine, engineHotkeyScheme, nativeShell } from '../engine';
 import { frontend } from '../frontend';
 import { gameIcon, gameOf, gameSync, inBrowser, runsHere } from '../games';
@@ -611,11 +610,10 @@ function FullScreen() {
 }
 
 /** The report of the desktop sends the logs of the client and the game; the browser has no way to send them yet. */
-/** The benchmark: the recorded melee of about 4000 units that this client draws for two minutes, measured. */
+/** The benchmark: the recorded melee of about 4000 units of the chosen game that this client draws, measured. */
 function BenchmarkSetting() {
   const game = useEngine();
-  // Again as the games of the lobby come (gameOf).
-  useLobby();
+  const lobbyGames = useLobby().games;
   useSyncExternalStore(gameSync.subscribe, gameSync.getBench);
   const [detail, setDetail] = useState('');
   const [chosen, setChosen] = useState('');
@@ -626,8 +624,8 @@ function BenchmarkSetting() {
   const progress = run?.progress ?? null;
   const result = run?.result ?? null;
   const error = run?.error ?? '';
-  // The games with a recording of their own (BENCHMARKS) that this client plays: a game without one has no benchmark.
-  const games = Object.keys(BENCHMARKS).map(gameOf).filter((g) => runsHere(g) && g.status !== 'soon' && (g.status !== 'download' || !!g.index));
+  // The games with a recording of their data (GameInfo.benchmark) that this client plays: a game without one has no benchmark.
+  const games = lobbyGames.filter((g) => !!g.benchmark && runsHere(g) && g.status !== 'soon' && (g.status !== 'download' || !!g.index));
   if (!engine.canBenchmark || games.length === 0)
     return <p className="muted">{t('Settings.NoBenchmark')}</p>;
   const gameId = [chosen, engine.game.id].find((id) => games.some((g) => g.id === id)) ?? games[0].id;

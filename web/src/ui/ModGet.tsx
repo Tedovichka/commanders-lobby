@@ -138,19 +138,19 @@ export function BraveHelpDialog() {
  * Community Patch alone with an older shell; a browser without File System Access gets no mods; with Brave, the way to its setting.
  */
 export function ModUnavailable({ game }: { game: GameInfo }) {
-  const note = modNoteOf(modSupport(), runsHere(game));
+  const note = modNoteOf(modSupport(), runsHere(game), !!game.enginePath);
   if (!note)
     return null;
-  const native = note === 'old-shell';
-  const support = note === 'brave' ? 'brave' : 'no';
+  const text = note === 'old-shell' ? f('Games.NativePatchOnly', game.name) : note === 'browser-only' ? f('Mods.BrowserOnlyGame', game.name)
+    : note === 'brave' ? t('Mods.BraveNote') : t('Mods.Unsupported');
   return (
     <div className="note-box">
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" style={{ flex: 'none', marginTop: 1 }}>
         <circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--accent)" strokeWidth="1.6" /><path d="M10 6 V11 M10 13.5 V14" stroke="var(--accent)" strokeWidth="1.8" />
       </svg>
       <div className="stack" style={{ gap: 8, minWidth: 0 }}>
-        <span>{native ? f('Games.NativePatchOnly', game.name) : support === 'brave' ? t('Mods.BraveNote') : t('Mods.Unsupported')}</span>
-        {!native && support === 'brave' && (
+        <span>{text}</span>
+        {note === 'brave' && (
           <button className="btn link" style={{ alignSelf: 'flex-start', fontSize: 14 }} onClick={() => showBraveHelp(game)}>{t('Mods.BraveHow')}</button>
         )}
       </div>

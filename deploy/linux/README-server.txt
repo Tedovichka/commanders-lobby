@@ -97,6 +97,9 @@ Game nodes
   and the models of all things once, in a second or two, and holds about 500 MB for all its games:
   a game starts at once and keeps less than 60 MB of its own. GAME_HOST=0 starts each game as a
   program of its own instead. The host writes into host.log in the folder of the games.
+  Each other game or mod has a host of its own, host-<game>.log: it starts with a game of it and ends
+  after 10 minutes without one (Lobby__GameServer__HostIdleMinutes; 0: it stays). When the memory of
+  the machine or of the service runs out, the kernel ends the hosts before the games.
 
 Replays
   Every game on a node writes its replay, server.cfg.rep in the folder of its game. When the node

@@ -50,6 +50,12 @@ public sealed class GameEntry
     /// </summary>
     public string ServerMod { get; set; } = "";
 
+    /// <summary>
+    /// The engine of its own that the browser runs it on, as "zhr": the engine page at site/engine/{build}-{engine}/ of the
+    /// kit (MatchManager.EnginePathOf). Its game servers are those of every game. Empty for the engine of the others.
+    /// </summary>
+    public string Engine { get; set; } = "";
+
     /// <summary>The game of new rooms that name none: one game of the catalog.</summary>
     public bool Default { get; set; }
 
@@ -103,6 +109,10 @@ public sealed class GameEntry
     /// build that the site gives out names another (GameCatalog.ReadBuild).
     /// </summary>
     public string MapsFile { get; set; } = "";
+
+    /// <summary>Its recording of the BENCHMARK of the settings (BenchmarkFiles.For); null without one. Not of games.json.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public BenchmarkInfo? Benchmark { get; set; }
 
     public bool Playable => Status != GameAvailability.Soon;
 
@@ -282,6 +292,9 @@ public sealed class GameCatalog
         foreach (GameEntry game in _games)
             game.Default = game == first;
         Default = first;
+        IReadOnlyList<BenchmarkRecording> recordings = BenchmarkFiles.Read(options.Value.SiteDirectory, log);
+        foreach (GameEntry game in _games)
+            game.Benchmark = BenchmarkFiles.For(game, recordings);
     }
 
     private static bool WrongHide(List<string> hide) =>
@@ -380,12 +393,15 @@ public sealed class GameCatalog
     }
 
     /// <summary>What the page gets of a game, with how many play it now and played it this week.</summary>
-    public static GameInfo InfoOf(GameEntry game, IReadOnlyList<string> maps, int playingNow, int rooms, int thisWeek) =>
+    public static GameInfo InfoOf(GameEntry game, IReadOnlyList<string> maps, int playingNow, int rooms, int thisWeek, string enginePath = "") =>
         new(game.Id, game.Name, game.Tag, game.Short, game.Tagline, game.Version, game.Byline, game.Description, game.Status, game.Size,
             game.DataChecksum, game.Index, game.Default, game.Ladder, game.Year, game.Authors, game.CreditsNote, game.Links, game.Source,
             game.Needs, game.Permission, game.Colors!, game.ArmyList, maps, playingNow, rooms, thisWeek,
             Icon: game.Icon.Length > 0 && game.Icon.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') && !game.Icon.StartsWith('.') ? game.Icon : "",
-            PlayerColors: game.ColorList);
+            PlayerColors: game.ColorList,
+            // Only an engine of its own: the page knows that of the others.
+            EnginePath: game.Engine.Length > 0 ? enginePath : "",
+            Benchmark: game.Benchmark);
 }
 
 /// <summary>The games for the page (LobbyRoutes.Games), with how many play each now and played it this week.</summary>
@@ -408,7 +424,7 @@ public static class GameCounts
         {
             var (roomPlayers, roomCount) = inRooms.GetValueOrDefault(game.Id);
             var (matchPlayers, matchCount) = inMatches.GetValueOrDefault(game.Id);
-            return GameCatalog.InfoOf(game, maps.MapsOf(game), roomPlayers + matchPlayers, roomCount + matchCount, week.GetValueOrDefault(game.Id));
+            return GameCatalog.InfoOf(game, maps.MapsOf(game), roomPlayers + matchPlayers, roomCount + matchCount, week.GetValueOrDefault(game.Id), matches.EnginePathOf(game));
         }).ToList();
     }
 }

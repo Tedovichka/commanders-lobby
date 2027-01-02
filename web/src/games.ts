@@ -49,9 +49,10 @@ export function liveCounts(view: LobbyView): Map<string, { playing: number; room
 /**
  * Whether this client runs the game at all. A browser runs each of them, and so does the native client whose shell gets
  * them (bridge 2, shellGames). An older shell starts the engine with the patch of the site alone, so 1.04 and the mods
- * are for the browser there.
+ * are for the browser there. A game with an engine of its own (enginePath) is one page of the site, which a shell has not.
  */
-export const runsHere = (game: GameInfo) => !nativeShell || shellGames || game.id === GameIds.Default;
+export const runsHere = (game: GameInfo) => !nativeShell
+  || (!game.enginePath && (shellGames || game.id === GameIds.Default));
 
 /**
  * Whether this client can play the game now: the patch comes with the site, 1.04 from the folder; a mod once kept in this
@@ -275,9 +276,10 @@ class GameSync {
     // else of his room.
     const wanted = view.starting?.game || this.watch?.game || this.bench?.game || view.myRoom?.game || '';
     // The versions it runs that game with: those of the match that starts, which may be of the build before a deploy
-    // (GameTicket.enginePath), else the page's own; the engine changes for them as for another game.
+    // (GameTicket.enginePath), else the engine of the game (GameInfo.enginePath), else the page's own; the engine changes
+    // for them as for another game.
     const pin = ticketPin(view.starting);
-    const wantedPath = pin?.enginePath || ENGINE_PATH;
+    const wantedPath = pin?.enginePath || lobby.findGame(wanted)?.enginePath || ENGINE_PATH;
     const otherVersions = wantedPath !== engine.enginePath || (!!pin?.index && pin.index !== engine.game.index)
       || (!!pin?.dataChecksum && pin.dataChecksum !== engine.game.dataChecksum);
     if (wanted !== this.failed)

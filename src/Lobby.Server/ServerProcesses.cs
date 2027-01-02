@@ -15,7 +15,7 @@ public static class ServerProcesses
     public const string NoteFile = "server.pid";
 
     /// <summary>The score of a process that the kernel ends first when the memory runs out.</summary>
-    private const string FirstToGo = "1000";
+    private const int MostToGo = 1000;
 
     public static void Note(string path, int pid)
     {
@@ -50,14 +50,54 @@ public static class ServerProcesses
     public static IGameServerProcess? OfGame(string directory) =>
         Noted(Path.Combine(directory, NoteFile)) is int pid and > 0 ? new Found(pid) : null;
 
-    /// <summary>The kernel ends this process, and those it starts from now on, before the others when the memory runs out.</summary>
-    public static void EndsFirst(int pid)
+    /// <summary>The kernel ends this process, and those under it, before the others when the memory runs out.</summary>
+    public static void EndsFirst(int root) => TreeEndsWith(root, MostToGo);
+
+    /// <summary>
+    /// The kernel ends this process, and those under it, before this service and its games when the memory runs out, but
+    /// after those of EndsFirst: a host of game servers, without which the games run on.
+    /// </summary>
+    public static void EndsBeforeThisOne(int root)
+    {
+        if (ScoreOf("self") is int own)
+            TreeEndsWith(root, (own + MostToGo) / 2);
+    }
+
+    /// <summary>The kernel ends this process no sooner than this service when the memory runs out: a game that a host started.</summary>
+    public static void EndsAsThisOne(int pid)
+    {
+        if (ScoreOf("self") is int own)
+            EndsWith(pid, own);
+    }
+
+    private static int? ScoreOf(string process)
+    {
+        try
+        {
+            return OperatingSystem.IsLinux() && int.TryParse(File.ReadAllText($"/proc/{process}/oom_score_adj"), NumberStyles.AllowLeadingSign
+                | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out int score) ? score : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The root first: what it starts from then on has its score, and what it started before is found under it.</summary>
+    private static void TreeEndsWith(int root, int score)
+    {
+        EndsWith(root, score);
+        foreach (int pid in Tree(root, new HashSet<int>()).Skip(1))
+            EndsWith(pid, score);
+    }
+
+    private static void EndsWith(int pid, int score)
     {
         if (!OperatingSystem.IsLinux() || pid <= 1)
             return;
         try
         {
-            File.WriteAllText(FormattableString.Invariant($"/proc/{pid}/oom_score_adj"), FirstToGo);
+            File.WriteAllText(FormattableString.Invariant($"/proc/{pid}/oom_score_adj"), score.ToString(CultureInfo.InvariantCulture));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -70,12 +110,8 @@ public static class ServerProcesses
     {
         if (spared.Contains(root))
             return 0;
-        ILookup<int, int> children = Children();
-        var tree = new List<int> { root };
-        for (int i = 0; i < tree.Count; ++i)
-            tree.AddRange(children[tree[i]].Where(pid => !spared.Contains(pid) && !tree.Contains(pid)));
         int ended = 0;
-        foreach (int pid in tree)
+        foreach (int pid in Tree(root, spared))
         {
             try
             {
@@ -89,6 +125,16 @@ public static class ServerProcesses
             }
         }
         return ended;
+    }
+
+    /// <summary>A process and those under it, but the ones of <paramref name="spared"/> and what is under them.</summary>
+    private static List<int> Tree(int root, IReadOnlySet<int> spared)
+    {
+        ILookup<int, int> children = Children();
+        var tree = new List<int> { root };
+        for (int i = 0; i < tree.Count; ++i)
+            tree.AddRange(children[tree[i]].Where(pid => !spared.Contains(pid) && !tree.Contains(pid)));
+        return tree;
     }
 
     private static ILookup<int, int> Children()

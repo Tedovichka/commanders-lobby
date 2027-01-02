@@ -126,3 +126,19 @@ python3 -I tools/mods/generals/make-generals.py /tmp/generals-mod <Zero Hour fol
 The data checksum is the one the server reports with the mod. `make-mod-index.py` lists the files of edits that mod.ini
 names with it, so the browser and the native shell download them.
 
+## Rules over the player's own files: Zero Hour Reforged
+
+`zh-reforged/make-zh-reforged.py` makes the input of the kits for Zero Hour Reforged: rules, strings and pictures of its own that
+the engine reads after the game's files (mod.ini `Patch`, `Add` and `Strings`), 4 MB in all, written by `zh-reforged/make-mod.py`
+of commanders-tools from the project's repository. The armies, colors and maps stay Zero Hour's, so its mod.json names none:
+
+```
+python3 -I zh-reforged/make-mod.py /tmp/zh-reforged <clone of the project> <Zero Hour folder>
+python3 -I tools/mods/zh-reforged/make-zh-reforged.py /tmp/zh-reforged ~/commanders-kits/inputs/mods/zh-reforged <version> <data checksum>
+```
+
+## A new picture for the same rules: Zero Hour Remastered
+
+Its rules are those of the Community Patch, so its game servers read the archives of the patch alone. The browser runs an
+engine of its own (games.json: `engine`), and downloads those archives with one of the pictures and models that the engine
+draws. `zh-remastered/input.sh` of commanders-tools makes both, the page and the mod.

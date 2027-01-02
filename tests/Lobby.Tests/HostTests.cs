@@ -89,9 +89,10 @@ public sealed class HostTests : IDisposable
         }
     }
 
-    private HostGameServerLauncher Launcher(string hostArguments, bool shell = false)
+    private HostGameServerLauncher Launcher(string hostArguments, bool shell = false, double idleMinutes = 10)
     {
         var options = Options.Create(new LobbyOptions());
+        options.Value.GameServer.HostIdleMinutes = idleMinutes;
         options.Value.GameServer.Command = "python3";
         options.Value.GameServer.Arguments = Path.Combine(_root, "standin.py") + " {config}";
         options.Value.GameServer.HostArguments = Path.Combine(_root, "standin.py") + " " + hostArguments;
@@ -377,6 +378,111 @@ public sealed class HostTests : IDisposable
         _games.AddRange(launcher.Ask("list").Split(' ').Skip(1).Select(int.Parse));
         await Until(() => Log(secondDirectory).Contains("in the host"), "the second game writes its log");
         Assert.False(game.HasExited);
+        await launcher.StopAsync(CancellationToken.None);
+    }
+
+    // Each game that was played on a node left a host with half a gigabyte and more: seven of them filled the memory of the
+    // node, and the kernel ended the last one again and again.
+    [Fact]
+    public async Task AHostWithoutGamesEndsUntilTheNextOne()
+    {
+        using HostGameServerLauncher launcher = Launcher("--host {socket}", idleMinutes: 0.02);
+        var mod = new GameServerData("contra", "/mods/contra");
+        await launcher.StartAsync(CancellationToken.None);
+        await Until(() => launcher.IsReady, "the host of the default game is ready");
+
+        // The first game runs on its own, and keeps the host that it started for the next one.
+        (string config, string directory) = NewGame();
+        IGameServerProcess first = launcher.Launch(config, directory, mod);
+        await Until(() => launcher.IsReadyFor(mod), "the host of the mod is ready");
+        int before = launcher.HostProcessIdOf(mod);
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.True(launcher.IsReadyFor(mod));
+        (string second, string secondDirectory) = NewGame();
+        IGameServerProcess fork = launcher.Launch(second, secondDirectory, mod);
+        await Until(() => Log(secondDirectory).Contains("in the host [/mods/contra]"), "the second game runs in the host");
+
+        // So does a game in the host alone.
+        first.Kill();
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        Assert.True(launcher.IsReadyFor(mod));
+        Assert.False(fork.HasExited);
+
+        fork.Kill();
+        await Until(() => launcher.Hosts.Count == 1, "the host ends without games");
+        Assert.False(launcher.IsReadyFor(mod));
+        Assert.Equal(0, launcher.HostProcessIdOf(mod));
+        Assert.False(Runs(before));
+        Assert.Equal(new[] { "patch" }, launcher.Hosts);
+        Assert.True(launcher.IsReady);
+
+        // The next game starts it again.
+        (string third, string thirdDirectory) = NewGame();
+        IGameServerProcess next = launcher.Launch(third, thirdDirectory, mod);
+        await Until(() => Log(thirdDirectory).Contains("on its own [/mods/contra]"), "the next game runs on its own");
+        await Until(() => launcher.IsReadyFor(mod), "the host of the mod is ready again");
+        (string fourth, string fourthDirectory) = NewGame();
+        IGameServerProcess last = launcher.Launch(fourth, fourthDirectory, mod);
+        await Until(() => Log(fourthDirectory).Contains("in the host [/mods/contra]"), "the game after it runs in the host");
+        next.Kill();
+        last.Kill();
+        var watch = Stopwatch.StartNew();
+        await launcher.StopAsync(CancellationToken.None);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.Equal(0, launcher.HostProcessIdOf(mod));
+    }
+
+    [Fact]
+    public async Task AHostOfAModThatGoesWaitsForTheNextGame()
+    {
+        using HostGameServerLauncher launcher = Launcher("--host {socket}");
+        var mod = new GameServerData("contra", "/mods/contra");
+        await launcher.StartAsync(CancellationToken.None);
+        await Until(() => launcher.IsReady, "the host of the default game is ready");
+        (string config, string directory) = NewGame();
+        IGameServerProcess first = launcher.Launch(config, directory, mod);
+        await Until(() => launcher.IsReadyFor(mod), "the host of the mod is ready");
+        (string second, string secondDirectory) = NewGame();
+        IGameServerProcess fork = launcher.Launch(second, secondDirectory, mod);
+        _games.Add(fork.ProcessId);
+
+        // As the kernel ends it when the memory runs out: its game runs on, and nothing starts it again and again.
+        Process.GetProcessById(launcher.HostProcessIdOf(mod)).Kill();
+        await Until(() => launcher.Hosts.Count == 1, "the launcher sees the host go");
+        await Task.Delay(TimeSpan.FromSeconds(11));
+        Assert.Single(launcher.Hosts);
+        Assert.False(fork.HasExited);
+
+        (string third, string thirdDirectory) = NewGame();
+        IGameServerProcess next = launcher.Launch(third, thirdDirectory, mod);
+        await Until(() => launcher.IsReadyFor(mod), "the next game starts the host again");
+        first.Kill();
+        fork.Kill();
+        next.Kill();
+        await launcher.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AHostGoesBeforeItsGamesWhenTheMemoryRunsOut()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        static int Score(string process) => int.Parse(File.ReadAllText($"/proc/{process}/oom_score_adj"));
+        int own = Score("self");
+        if (own >= 1000)
+            return;
+        // The host under another process, as under bubblewrap: both have the score.
+        using HostGameServerLauncher launcher = Launcher("--host {socket}", shell: true);
+        await launcher.StartAsync(CancellationToken.None);
+        await Until(() => launcher.IsReady, "the host is ready");
+        (string config, string directory) = NewGame();
+        IGameServerProcess game = launcher.Launch(config, directory);
+        _games.Add(game.ProcessId);
+        int host = int.Parse(File.ReadAllText($"/proc/{launcher.HostProcessId}/task/{launcher.HostProcessId}/children").Split(' ')[0]);
+        _games.Add(host);
+        Assert.Equal((own + 1000) / 2, Score(launcher.HostProcessId.ToString()));
+        Assert.Equal((own + 1000) / 2, Score(host.ToString()));
+        Assert.Equal(own, Score(game.ProcessId.ToString()));
         await launcher.StopAsync(CancellationToken.None);
     }
 

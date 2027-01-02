@@ -552,6 +552,7 @@ export const strings: Record<string, string> = {
   "Mods.UpdateNote": "A new build of {0} is out: rooms of it need it, and only its archives that changed download.",
   "Mods.Update": "UPDATE · UP TO {0}",
   "Mods.Unsupported": "Mods need Chrome, Edge or Opera, or Brave with one setting: they are kept in your game folder, which this browser cannot write. The Community Patch and Zero Hour 1.04 play here as they are.",
+  "Mods.BrowserOnlyGame": "{0} plays in the browser only: open the site in Chrome or Edge.",
   "Mods.BraveNote": "Brave keeps mods off until one setting is on: mods are kept in your game folder, which Brave lets a site write only then.",
   "Mods.BraveHow": "How to turn it on",
   "Mods.BraveTitle": "Turn on File System Access in Brave",

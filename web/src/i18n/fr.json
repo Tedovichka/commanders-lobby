@@ -542,6 +542,7 @@
  "Mods.UpdateNote": "Une nouvelle version de {0} est sortie : ses salons l'exigent, et seules ses archives modifiées sont téléchargées.",
  "Mods.Update": "METTRE À JOUR · JUSQU'À {0}",
  "Mods.Unsupported": "Les mods nécessitent Chrome, Edge ou Opera, ou Brave avec un paramètre activé : ils sont conservés dans votre dossier de jeu, où ce navigateur ne peut pas écrire. Le Community Patch et Zero Hour 1.04 fonctionnent ici tels quels.",
+ "Mods.BrowserOnlyGame": "{0} se joue uniquement dans le navigateur : ouvrez le site dans Chrome ou Edge.",
  "Mods.BraveNote": "Brave bloque les mods tant qu'un paramètre n'est pas activé : les mods sont conservés dans votre dossier de jeu, et Brave ne laisse un site y écrire qu'avec ce paramètre.",
  "Mods.BraveHow": "Comment l'activer",
  "Mods.BraveTitle": "Activer l'API File System Access dans Brave",
